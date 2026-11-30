@@ -151,6 +151,13 @@ info:
     A boundary on the first day of a month takes the month-end value of the
     day before, exactly as in `readings[]`, so both never differ.
 
+    **Handover reading.** When a reading was recorded by hand at the change —
+    on the move-out day or on the morning of the move-in day, typically from
+    a handover protocol, with its time of day if recorded — it is delivered
+    as `handover_reading` on the boundary value, **also when a radio value
+    of the same day decides the boundary**. The ERP can show the value from
+    the protocol next to the value the split uses.
+
     **Examples.**
 
     | You need | Send |
@@ -3072,6 +3079,8 @@ components:
           $ref: "#/components/schemas/SubstitutionMethod"
         calculation:
           $ref: "#/components/schemas/BoundaryCalculation"
+        handover_reading:
+          $ref: "#/components/schemas/HandoverReading"
         missing_reason:
           type: [string, "null"]
           description: |
@@ -3086,6 +3095,29 @@ components:
             - `reset_between` — a heat cost allocator reset lies between the
               neighbouring readings; it is never split across
           enum: [null, before_installation, after_removal, not_covered, no_reading_before, no_reading_after, reset_between]
+
+    HandoverReading:
+      type: [object, "null"]
+      required: [date, time, value]
+      description: |
+        A reading recorded by hand at the tenancy boundary (move-out day or
+        the morning of the move-in day), for example from a handover
+        protocol; `null` if there is none. Delivered also when another value
+        decides the boundary (`value` of the `BoundaryValue`). Only at
+        tenancy boundaries, never at the segment edges. *(Added in 1.2.0.)*
+      properties:
+        date:
+          type: string
+          format: date
+          example: "2025-11-12"
+        time:
+          type: [string, "null"]
+          description: Local time of the reading (`HH:mm`) as recorded; `null` if not recorded.
+          example: "14:00"
+        value:
+          type: number
+          description: The meter value as read, without factor.
+          example: 129.380
 
     BoundaryCalculation:
       type: [object, "null"]
