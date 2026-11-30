@@ -148,18 +148,22 @@ info:
        reset;
     4. else no value — `status: missing` with a `missing_reason`, never 0.
 
+    A boundary on the first day of a month takes the month-end value of the
+    day before, exactly as in `readings[]`, so both never differ.
+
     **Examples.**
 
     | You need | Send |
     | --- | --- |
-    | The value on 14.03.2026 (end of the day) | `from=2026-01-01&to=2026-12-31&boundaries=2026-03-15` → the boundary value of the 15th |
+    | The value on 14.03.2026 (end of the day) | `from=2026-01-01&to=2026-12-31&boundaries=2026-03-15` → `end` of the part that ends on 14.03. (`end.at = 2026-03-14`) |
     | The consumption from 03.03.2025 to 12.12.2025 | `from=2025-01-01&to=2025-12-31&boundaries=2025-03-03,2025-12-13` → the part `2025-03-03`–`2025-12-12` |
 
     Each device segment then carries `parts`: the consumption between the
     segment start, every boundary inside the segment and the segment end,
     computed per device like `period_consumption` (factor, meter swap and
-    heat cost allocator reset stay per device). Per segment, the `value`s of
-    the parts add up to `period_consumption.value` (rounding aside).
+    heat cost allocator reset stay per device). When no part is `missing`,
+    the `value`s of the parts of a segment add up to
+    `period_consumption.value` (rounding aside).
 
     **Limits — data minimisation.**
 
@@ -2985,8 +2989,12 @@ components:
             Present only when `boundaries` was sent: the segment split at
             every boundary inside it, ascending, without gaps. A boundary
             outside the installation window of the device does not split
-            this segment. Per segment, the `value`s add up to
-            `period_consumption.value` (rounding aside). *(Added in 1.2.0.)*
+            this segment. The `start` of the first part repeats the segment's
+            baseline (`baseline_date`, `baseline_value`), the `end` of the last
+            part repeats `period_consumption` (`end_date`, `end_value`, status);
+            where those are `null`, the edge is `missing`. When no part is
+            `missing`, the `value`s add up to `period_consumption.value`
+            (rounding aside). *(Added in 1.2.0.)*
           items: { $ref: "#/components/schemas/SegmentPart" }
 
     SegmentPart:
@@ -3071,19 +3079,22 @@ components:
             values not listed here.
             - `before_installation`, `after_removal` — the day lies outside
               the installation window of the device
-            - `outside_license` — the measuring point has no license on that day
+            - `not_covered` — messpunkt.io does not deliver values of this
+              measuring point for that day
             - `no_reading_before`, `no_reading_after` — no reading to split
               between
             - `reset_between` — a heat cost allocator reset lies between the
               neighbouring readings; it is never split across
-          enum: [null, before_installation, after_removal, outside_license, no_reading_before, no_reading_after, reset_between]
+          enum: [null, before_installation, after_removal, not_covered, no_reading_before, no_reading_after, reset_between]
 
     BoundaryCalculation:
       type: [object, "null"]
       required: [code, method, share]
       description: |
-        How a `calculated` boundary value was derived; `null` otherwise.
-        Only the share is given, not the neighbouring readings: they would
+        How a `calculated` value at a tenancy boundary was derived; `null`
+        otherwise. At the segment edges (baseline, month end, end value) a
+        `calculated` value keeps its `substitution_method` and has no
+        `calculation`. Only the share is given, not the neighbouring readings: they would
         add dated values outside the yearly limit. *(Added in 1.2.0.)*
       properties:
         code:
