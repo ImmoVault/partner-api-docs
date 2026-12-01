@@ -28,7 +28,8 @@ docs {
 
   Lower-level drill-down: one MeasuringPoint, segmented by device, with one
   month-end reading per month of the `from`/`to` range and the billable
-  `period_consumption` per segment. Nothing finer than monthly.
+  `period_consumption` per segment. Monthly by default; for the meter
+  value of single days see `get-measuring-point-readings-days`.
 
   Use this when you want finer control than `GET /v1/usage-units/{id}/consumption`
   (which aggregates across all MeasuringPoints of a unit). Output shape is

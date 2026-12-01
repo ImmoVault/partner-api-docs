@@ -108,7 +108,7 @@
     </header>
 
     <div class="preview-ribbon">
-      <span class="badge">V1 · 1.1.0</span>
+      <span class="badge">V1 · 1.2.0</span>
       <span>Generally available since 9 November 2026 — production live since 30 September 2026; access per customer organisation on request:
         <a href="mailto:kontakt@messpunkt.io?subject=Partner%20API%20-%20Integration">kontakt@messpunkt.io</a>
       </span>
@@ -125,7 +125,7 @@
 
       <h2>Get started</h2>
       <ol class="steps">
-        <li>Download <strong>messpunkt-sandbox.zip</strong> above and unzip it anywhere — you get a folder <code>messpunkt-sandbox-api/</code> containing 14 request files.</li>
+        <li>Download <strong>messpunkt-sandbox.zip</strong> above and unzip it anywhere — you get a folder <code>messpunkt-sandbox-api/</code> containing 16 request files.</li>
         <li>Open <a href="https://www.usebruno.com/downloads" target="_blank" rel="noopener">Bruno</a> → <strong>Open Collection</strong> → pick the <code>messpunkt-sandbox-api</code> folder.</li>
         <li>Click the collection name → <strong>Auth</strong> tab → <strong>Get Access Token</strong>. A browser popup opens the sandbox consent screen with the demo landlord <em>Musterhausverwaltung GmbH</em>. Pick one or more Properties → <strong>Approve</strong>.</li>
         <li>Send <strong>Whoami</strong> → you should see the tenant name and granted scopes. Then drill into any <code>List Properties</code>, <code>List Usage Units</code> or <code>Get Consumption …</code> request.</li>
@@ -148,6 +148,8 @@
           <tr><td>11</td><td>Get Measuring Point</td><td><code>GET /v1/measuring-points/{id}</code></td></tr>
           <tr><td>12</td><td>Get Measuring Point Readings</td><td><code>GET /v1/measuring-points/{id}/readings</code></td></tr>
           <tr><td>13</td><td>List Property Measuring Points</td><td><code>GET /v1/properties/{id}/measuring-points</code></td></tr>
+          <tr><td>15</td><td>Get Measuring Point Readings — Single Days</td><td><code>days=…</code>, day values (1.2.0)</td></tr>
+          <tr><td>16</td><td>Get Consumption — To the Day</td><td><code>granularity=day</code>, day values (1.2.0)</td></tr>
         </tbody>
       </table>
       <p>Every request has its own <code>docs {}</code> block with the expected response shape and a hint for what to try next. All three read scopes (<code>read:units</code>, <code>read:devices</code>, <code>read:readings</code>) are requested by default.</p>
@@ -169,7 +171,7 @@
     <footer class="site-footer">
       <div class="row">
         <div>
-          <strong>messpunkt.io Partner API</strong> · 1.1.0 · production live since 2026-09-30
+          <strong>messpunkt.io Partner API</strong> · 1.2.0 · production live since 2026-09-30
           <div class="muted">© 2026 messpunkt.io — <a href="mailto:kontakt@messpunkt.io">kontakt@messpunkt.io</a></div>
         </div>
         <div class="links">

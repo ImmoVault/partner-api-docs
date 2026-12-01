@@ -39,7 +39,7 @@ docs {
   A range that starts after the replacement (e.g. 2026) shows only the
   replacement device.
 
-  Each segment contains **one reading per calendar month end** (never finer;
+  Each segment contains **one reading per calendar month end** (monthly by default;
   `is_synthetic: true` marks values messpunkt.io interpolated) and a
   `period_consumption` block. The number to bill is the sum of
   `period_consumption.billable_value` across both segments — do not compute

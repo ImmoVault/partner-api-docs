@@ -109,7 +109,7 @@
     </header>
 
     <div class="preview-ribbon">
-      <span class="badge">V1 · 1.1.0</span>
+      <span class="badge">V1 · 1.2.0</span>
       <span>Generally available since 9 November 2026 — production live since 30 September 2026; access per customer organisation on request:
         <a href="mailto:kontakt@messpunkt.io?subject=Partner%20API%20-%20Integration">kontakt@messpunkt.io</a>
       </span>
@@ -184,7 +184,7 @@ echo "Access token (first 30 chars): ${TOKEN:0:30}..."</code></pre>
 curl -s -H "Authorization: Bearer $TOKEN" \
   "https://api.sandbox.messpunkt.io/v1/usage-units/$UNIT/consumption?from=2025-01-01&to=2025-12-31&metric=water_warm" \
   | python3 -m json.tool</code></pre>
-      <p>The response gives you, per measuring point, one segment per device installation window. Each segment holds one reading per <strong>calendar month end</strong> (never finer) and a <code>period_consumption</code> block. The number to bill is <code>period_consumption.billable_value</code> — raw consumption × <code>factor</code>, measured from the segment's <code>baseline_value</code> — summed across segments when a meter was replaced mid-range. A meter a unit shares with other units carries the unit's <code>unit_share</code>; bill its <code>weighted_billable_value</code> for that unit. Do not compute <code>last − first</code> reading yourself: it misses the baseline, the start value of a replacement device and the K-factor. See <a href="../reference/#section/Meter-readings-and-consumption">Meter readings and consumption</a> in the Reference for the full contract. Meters that belong to no unit (plant room, main meters) are not in <code>/usage-units</code>; list them per Property as described in <a href="../erp/#no-unit">the ERP guide</a>.</p>
+      <p>The response gives you, per measuring point, one segment per device installation window. Each segment holds one reading per <strong>calendar month end</strong> (values for single days only for ERP clients enabled for them, see <a href="../reference/#section/Day-values">Day values</a>) and a <code>period_consumption</code> block. The number to bill is <code>period_consumption.billable_value</code> — raw consumption × <code>factor</code>, measured from the segment's <code>baseline_value</code> — summed across segments when a meter was replaced mid-range. A meter a unit shares with other units carries the unit's <code>unit_share</code>; bill its <code>weighted_billable_value</code> for that unit. Do not compute <code>last − first</code> reading yourself: it misses the baseline, the start value of a replacement device and the K-factor. See <a href="../reference/#section/Meter-readings-and-consumption">Meter readings and consumption</a> in the Reference for the full contract. Meters that belong to no unit (plant room, main meters) are not in <code>/usage-units</code>; list them per Property as described in <a href="../erp/#no-unit">the ERP guide</a>.</p>
       <div class="note">
         <strong>Sandbox data is static.</strong> The synthetic fixture holds month-end values up to <strong>2027-12-31</strong> and is not extended automatically. From 2028 on, the latest months no longer look "current": a range reaching past December 2027 is shortened to end on <code>2027-12-31</code> (see the echoed <code>to</code>), and a range starting after it returns no values. The status <code>substituted</code> does not occur in the sandbox fixture — it is described in the Reference but cannot be tried out here.
       </div>
@@ -240,7 +240,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
     <footer class="site-footer">
       <div class="row">
         <div>
-          <strong>messpunkt.io Partner API</strong> · 1.1.0 · production live since 2026-09-30
+          <strong>messpunkt.io Partner API</strong> · 1.2.0 · production live since 2026-09-30
           <div class="muted">© 2026 messpunkt.io — <a href="mailto:kontakt@messpunkt.io">kontakt@messpunkt.io</a></div>
         </div>
         <div class="links">
