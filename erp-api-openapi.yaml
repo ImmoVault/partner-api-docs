@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: messpunkt.io Partner API
-  version: "1.2.0"
+  version: "1.2.0-draft"
   summary: |
     Partner-facing read API for monthly consumption and meter data.
   description: |
@@ -13,13 +13,15 @@ info:
     use the MCP server instead — see *For AI agents* below. Both share the same
     consent, the same authorization server and the same data rules.
 
-    **Status:** `1.2.0` · V1 generally available since 2026-11-09 · production
+    **Status:** `1.1.0` in production · `1.2.0` is a **draft** (values at
+    tenancy boundaries), published for review and **not released yet**: neither
+    production nor the sandbox offers it · V1 generally available since 2026-11-09 · production
     (`api.messpunkt.io`, `auth.messpunkt.io`) live since 2026-09-30 against
     the landlords' real data; ERP clients are registered on request. The API
     is read-only. Planned write functions are described on the
     [roadmap](./roadmap/), not in this document.
 
-    **Coming from 1.1.0?** 1.2.0 is additive: on request, and only for
+    **Coming from 1.1.0?** 1.2.0 (draft) is additive: on request, and only for
     ERP clients enabled for it, `/usage-units/{id}/consumption` also splits
     each device segment at the days on which a tenancy starts
     (`boundaries`). Nothing changes for a request without the parameter.
@@ -122,9 +124,9 @@ info:
     - **Segment boundaries**: the start value of a device (`baseline_value`,
       `baseline_date`) and its end value. These fall on installation or
       removal dates, which are part of the device record, not a usage series.
-    - **Tenancy boundaries** *(1.2.0, on request)*: the value at the end of
-      the day before a tenancy starts, and the consumption between two such
-      days (`parts` on the segment). See below.
+    - **Tenancy boundaries** *(1.2.0 draft, on request)*: the values where
+      one tenancy ends and the next starts, and the consumption between two
+      such days (`parts` on the segment). See below.
 
     # Values at tenancy boundaries
 
@@ -135,28 +137,40 @@ info:
 
     **The rule.** A day *d* in `boundaries` is the **first day of the new
     tenancy** (move-in day). The day before (*d − 1*, move-out day) belongs
-    fully to the old tenancy. The value at the boundary is the meter value at
-    the **end of the move-out day**:
+    fully to the old tenancy. Each boundary has two values: the `end` of the
+    part before it (old tenancy) and the `start` of the part after it (new
+    tenancy).
 
-    1. a reading of the move-out day (a radio value before a manual reading
-       of the same day) — `status: measured`;
-    2. else a manual handover reading of the move-in day — `measured`;
-    3. else calculated between the last reading before and the first after:
-       heating (heat meters, heat cost allocators) by degree days, water by
-       days (§ 9b (2) HeizkostenV) — `status: calculated` with
-       `calculation.code` `B1` or `B2`; never across a heat cost allocator
-       reset;
-    4. else no value — `status: missing` with a `missing_reason`, never 0.
+    1. **Move-out reading.** A reading recorded by hand on the move-out day,
+       typically in the handover protocol, is the `end` of the old tenancy —
+       also when a radio value of the same day exists. If there are several,
+       the latest counts.
+    2. **Move-in reading.** A reading recorded by hand on the move-in day is
+       the `start` of the new tenancy. If there are several, the earliest
+       counts.
+    3. If only one of the two exists, it is both `end` and `start`.
+    4. Without either, `end` and `start` are the same value, the meter value
+       at the **end of the move-out day**:
+       - a radio reading of that day — `status: measured`;
+       - else calculated between the last reading before and the first
+         after: heating (heat meters, heat cost allocators) by degree days,
+         water by days (§ 9b (2) HeizkostenV) — `status: calculated` with
+         `calculation.code` `B1` or `B2`; never across a heat cost allocator
+         reset;
+       - else no value — `status: missing` with a `missing_reason`, never 0.
 
-    A boundary on the first day of a month takes the month-end value of the
-    day before, exactly as in `readings[]`, so both never differ.
+    A handover reading is `measured` and carries `handover`: whether it was
+    read at move-out or move-in, its date and, if recorded, its time of day.
 
-    **Handover reading.** When a reading was recorded by hand at the change —
-    on the move-out day or on the morning of the move-in day, typically from
-    a handover protocol, with its time of day if recorded — it is delivered
-    as `handover_reading` on the boundary value, **also when a radio value
-    of the same day decides the boundary**. The ERP can show the value from
-    the protocol next to the value the split uses.
+    **Between move-out and move-in reading.** When both exist and differ,
+    the consumption between them belongs to neither tenancy. The part after
+    the boundary reports it as `gap_before`. messpunkt.io does not allocate
+    it; whether it goes to the owner as vacancy is for the landlord and the
+    billing to decide.
+
+    Without a handover reading, a boundary on the first day of a month takes
+    the month-end value of the day before, exactly as in `readings[]`, so
+    both never differ.
 
     **Examples.**
 
@@ -169,7 +183,7 @@ info:
     segment start, every boundary inside the segment and the segment end,
     computed per device like `period_consumption` (factor, meter swap and
     heat cost allocator reset stay per device). When no part is `missing`,
-    the `value`s of the parts of a segment add up to
+    the `value`s of the parts of a segment plus their `gap_before` add up to
     `period_consumption.value` (rounding aside).
 
     **Limits — data minimisation.**
@@ -1559,7 +1573,7 @@ paths:
               schema: { $ref: "#/components/schemas/UnitConsumption" }
               examples:
                 tenancy_boundaries:
-                  summary: "Cold water with two tenancy boundaries (boundaries=2025-03-03,2025-12-13)"
+                  summary: "Cold water with two tenancy boundaries (boundaries=2025-03-03,2025-12-13); the second with move-out and move-in reading"
                   value:
                     usage_unit_id: "08d23bb4-0001-40f3-bd99-40bf33931365"
                     external_ref: null
@@ -1605,38 +1619,51 @@ paths:
                             parts:
                               - from: "2025-01-01"
                                 to: "2025-03-02"
-                                start: { at: "2024-12-31", value: 100.000, status: "measured" }
-                                end: { at: "2025-03-02", value: 104.250, status: "measured" }
-                                status: "measured"
-                                value: 4.250
-                                billable_value: 4.250
-                                weighted_billable_value: 4.250
-                              - from: "2025-03-03"
-                                to: "2025-12-12"
-                                start: { at: "2025-03-02", value: 104.250, status: "measured" }
+                                start: { at: "2024-12-31", value: 100.000, status: "measured", handover: null }
                                 end:
-                                  at: "2025-12-12"
-                                  value: 129.406
+                                  at: "2025-03-02"
+                                  value: 104.251
                                   status: "calculated"
                                   substitution_method: "linear_interpolation"
-                                  calculation: { code: "B2", method: "usage_days", share: 0.387 }
+                                  calculation: { code: "B2", method: "usage_days", share: 0.065 }
+                                  handover: null
+                                gap_before: null
                                 status: "calculated"
-                                value: 25.156
-                                billable_value: 25.156
-                                weighted_billable_value: 25.156
+                                value: 4.251
+                                billable_value: 4.251
+                                weighted_billable_value: 4.251
+                              - from: "2025-03-03"
+                                to: "2025-12-12"
+                                start:
+                                  at: "2025-03-02"
+                                  value: 104.251
+                                  status: "calculated"
+                                  substitution_method: "linear_interpolation"
+                                  calculation: { code: "B2", method: "usage_days", share: 0.065 }
+                                  handover: null
+                                end:
+                                  at: "2025-12-12"
+                                  value: 129.380
+                                  status: "measured"
+                                  handover: { kind: "move_out", date: "2025-12-12", time: "14:00" }
+                                gap_before: 0
+                                status: "calculated"
+                                value: 25.129
+                                billable_value: 25.129
+                                weighted_billable_value: 25.129
                               - from: "2025-12-13"
                                 to: "2025-12-31"
                                 start:
                                   at: "2025-12-12"
-                                  value: 129.406
-                                  status: "calculated"
-                                  substitution_method: "linear_interpolation"
-                                  calculation: { code: "B2", method: "usage_days", share: 0.387 }
-                                end: { at: "2025-12-31", value: 131.000, status: "measured" }
-                                status: "calculated"
-                                value: 1.594
-                                billable_value: 1.594
-                                weighted_billable_value: 1.594
+                                  value: 129.410
+                                  status: "measured"
+                                  handover: { kind: "move_in", date: "2025-12-13", time: "08:30" }
+                                end: { at: "2025-12-31", value: 131.000, status: "measured", handover: null }
+                                gap_before: 0.030
+                                status: "measured"
+                                value: 1.590
+                                billable_value: 1.590
+                                weighted_billable_value: 1.590
                 single_unit:
                   summary: Warm-water meter with a replacement inside the range
                   value:
@@ -2389,7 +2416,7 @@ components:
       in: query
       required: false
       description: |
-        *(1.2.0, ERP clients enabled for it only.)* Days on which a tenancy
+        *(1.2.0 draft, not released yet; ERP clients enabled for it only.)* Days on which a tenancy
         starts (move-in days, ISO 8601 dates, comma-separated). Each one
         splits the device segments of the unit at the end of the day before;
         see *Values at tenancy boundaries*. At most 12 per request, each
@@ -3000,13 +3027,13 @@ components:
             baseline (`baseline_date`, `baseline_value`), the `end` of the last
             part repeats `period_consumption` (`end_date`, `end_value`, status);
             where those are `null`, the edge is `missing`. When no part is
-            `missing`, the `value`s add up to `period_consumption.value`
-            (rounding aside). *(Added in 1.2.0.)*
+            `missing`, the `value`s plus the `gap_before`s add up to
+            `period_consumption.value` (rounding aside). *(Added in 1.2.0.)*
           items: { $ref: "#/components/schemas/SegmentPart" }
 
     SegmentPart:
       type: object
-      required: [from, to, start, end, status, value, billable_value]
+      required: [from, to, start, end, gap_before, status, value, billable_value]
       description: |
         Consumption of a device between two boundaries — the segment start,
         a tenancy boundary or the segment end. *(Added in 1.2.0.)*
@@ -3021,8 +3048,24 @@ components:
           format: date
           description: Last day of the part (the day before the next boundary, or the segment end).
           example: "2025-12-12"
-        start: { $ref: "#/components/schemas/BoundaryValue" }
-        end:   { $ref: "#/components/schemas/BoundaryValue" }
+        start:
+          $ref: "#/components/schemas/BoundaryValue"
+          description: |
+            The value at which the part starts. After a tenancy boundary it is
+            the start of the new tenancy, which differs from the `end` of the
+            previous part when both a move-out and a move-in reading exist.
+        end:
+          $ref: "#/components/schemas/BoundaryValue"
+          description: The value at which the part ends (for the old tenancy, the move-out value).
+        gap_before:
+          type: [number, "null"]
+          description: |
+            Raw consumption between the `end` of the previous part and the
+            `start` of this part — between a move-out and a move-in reading
+            (without factor). It belongs to neither tenancy. `0` when both
+            values are the same; `null` for the first part of a segment or
+            when one of the two values is missing.
+          example: 0.030
         status:
           type: string
           description: |
@@ -3032,9 +3075,9 @@ components:
         value:
           type: [number, "null"]
           description: |
-            Raw consumption of the part, computed like
+            Raw consumption of the part from `start` to `end`, computed like
             `period_consumption.value` (also across a heat cost allocator
-            reset). `null` when `status = missing`.
+            reset); `gap_before` is not included. `null` when `status = missing`.
           example: 25.250
         billable_value:
           type: [number, "null"]
@@ -3059,8 +3102,10 @@ components:
           type: string
           format: date
           description: |
-            The day at whose end the value applies: the day before a
-            boundary day, or the date of the segment's baseline or end value.
+            The boundary the value belongs to: the day before a boundary day
+            (move-out day), or the date of the segment's baseline or end
+            value. A move-in reading also has the move-out day here; when it
+            was read is in `handover`.
           example: "2025-12-12"
         value:
           type: [number, "null"]
@@ -3069,8 +3114,8 @@ components:
         status:
           type: string
           description: |
-            - `measured` — a reading of that day (radio before manual), or
-              a manual handover reading of the next morning
+            - `measured` — a handover reading (see `handover`), else a
+              radio or manual reading of that day
             - `calculated` — split between the neighbouring readings, see
               `calculation`
             - `missing` — no value, see `missing_reason`
@@ -3079,8 +3124,8 @@ components:
           $ref: "#/components/schemas/SubstitutionMethod"
         calculation:
           $ref: "#/components/schemas/BoundaryCalculation"
-        handover_reading:
-          $ref: "#/components/schemas/HandoverReading"
+        handover:
+          $ref: "#/components/schemas/Handover"
         missing_reason:
           type: [string, "null"]
           description: |
@@ -3096,28 +3141,28 @@ components:
               neighbouring readings; it is never split across
           enum: [null, before_installation, after_removal, not_covered, no_reading_before, no_reading_after, reset_between]
 
-    HandoverReading:
+    Handover:
       type: [object, "null"]
-      required: [date, time, value]
+      required: [kind, date, time]
       description: |
-        A reading recorded by hand at the tenancy boundary (move-out day or
-        the morning of the move-in day), for example from a handover
-        protocol; `null` if there is none. Delivered also when another value
-        decides the boundary (`value` of the `BoundaryValue`). Only at
-        tenancy boundaries, never at the segment edges. *(Added in 1.2.0.)*
+        Present when `value` is a reading recorded by hand at the tenancy
+        boundary, for example from a handover protocol; `null` otherwise.
+        Only at tenancy boundaries, never at the segment edges.
+        *(Added in 1.2.0.)*
       properties:
+        kind:
+          type: string
+          description: "`move_out` — read on the move-out day; `move_in` — read on the move-in day."
+          enum: [move_out, move_in]
+          example: move_out
         date:
           type: string
           format: date
-          example: "2025-11-12"
+          example: "2025-12-12"
         time:
           type: [string, "null"]
           description: Local time of the reading (`HH:mm`) as recorded; `null` if not recorded.
           example: "14:00"
-        value:
-          type: number
-          description: The meter value as read, without factor.
-          example: 129.380
 
     BoundaryCalculation:
       type: [object, "null"]
