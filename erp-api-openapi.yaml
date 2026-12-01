@@ -306,7 +306,7 @@ info:
       the examples of `GET /measuring-points/{id}/readings`, but not try it
       out against the sandbox.
 
-    **The sandbox serves the same contract as production (1.0.0)**,
+    **The sandbox serves the same contract as production (1.2.0)**,
     including `resource` (RFC 8707), `/oauth/revoke` and `calibration` on
     every segment.
 
@@ -1956,7 +1956,7 @@ paths:
         - `days` — the meter value of up to 12 single days. `readings[]`
           then holds one entry per requested day inside the installation
           window of the device, each with `reading_type`, and
-          `period_consumption` is `null`. `days` excludes `from` and `to`.
+          `period_consumption` is `null`. `days` excludes `from`, `to` and `granularity`.
         - `granularity=day` — `from` and `to` are taken as days and the
           consumption is computed to the day.
 
@@ -2544,8 +2544,9 @@ components:
         only, otherwise `403`, `day-values-not-enabled`.)* Days whose meter
         value is requested (ISO 8601 dates, comma-separated), at most 12. A
         day sent twice counts once. Each day must be completed, that is, lie
-        before today in Europe/Berlin (otherwise `400`). Excludes `from` and
-        `to`: sending both is rejected with `400`. See *Day values*.
+        before today in Europe/Berlin (otherwise `400`). Excludes `from`,
+        `to` and `granularity`: sending them together is rejected with
+        `400`. See *Day values*.
       schema:
         type: array
         maxItems: 12
