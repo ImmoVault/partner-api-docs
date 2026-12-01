@@ -13,19 +13,21 @@ info:
     use the MCP server instead — see *For AI agents* below. Both share the same
     consent, the same authorization server and the same data rules.
 
-    **Status:** `1.1.0` in production · `1.2.0` is a **draft** (values at
-    tenancy boundaries), published for review and **not released yet**: neither
-    production nor the sandbox offers it · V1 generally available since 2026-11-09 · production
+    **Status:** `1.1.0` in production · `1.2.0` is a **draft** (meter values
+    for single days, consumption to the day), published for review and
+    **not released yet**: neither production nor the sandbox offers it · V1 generally available since 2026-11-09 · production
     (`api.messpunkt.io`, `auth.messpunkt.io`) live since 2026-09-30 against
     the landlords' real data; ERP clients are registered on request. The API
     is read-only. Planned write functions are described on the
     [roadmap](./roadmap/), not in this document.
 
-    **Coming from 1.1.0?** 1.2.0 (draft) is additive: on request, and only for
-    ERP clients enabled for it, `/usage-units/{id}/consumption` also splits
-    each device segment at the days on which a tenancy starts
-    (`boundaries`). Nothing changes for a request without the parameter.
-    Read *Values at tenancy boundaries* below.
+    **Coming from 1.1.0?** 1.2.0 (draft) is additive and only for ERP
+    clients enabled for it: `days` on `/measuring-points/{id}/readings`
+    returns the meter value of single days, `granularity=day` on that
+    endpoint and on `/usage-units/{id}/consumption` takes `from` and `to`
+    as days, and in both modes a value says how it was obtained
+    (`reading_type`). Nothing changes for a request without these
+    parameters. Read *Day values* below.
     **Coming from 1.0.0?** 1.1.0 is additive: a `UsageUnit` now carries
     `valid_from`, `valid_to` and `area`. Nothing to change; read the
     [changelog](./changelog/) to use the new fields.
@@ -96,11 +98,11 @@ info:
     # Data resolution: monthly, never finer
 
     messpunkt.io delivers consumption data **per calendar month and per
-    billing-relevant boundary only**. There are no daily, hourly or
-    per-telegram values in this API. One query parameter adds values at
-    tenancy boundaries (`boundaries`, see *Values at tenancy boundaries*);
-    it is limited per usage unit and year, so it cannot be used to build a
-    daily series.
+    billing-relevant boundary only**. There are no hourly or per-telegram
+    values in this API, and no daily series. Two query parameters add values
+    for single days — `days` and `granularity=day`, see *Day values*. They
+    work only for ERP clients that messpunkt.io has enabled for them;
+    without that, everything stays monthly.
 
     **Why:** Radio meters report several times a day. A series that fine,
     per apartment, shows when people are at home, shower, cook or are away —
@@ -109,8 +111,8 @@ info:
     data minimisation (Art. 5(1)(c)) does not let us hand out more than the
     purpose needs. The landlord portal applies the same rule to its
     monthly views. It shows values at a tenant change only for the tenancies
-    recorded in messpunkt.io; an ERP keeps its tenancies itself, so it names
-    the change days with `boundaries`, within a yearly limit.
+    recorded in messpunkt.io; an ERP keeps its tenancies itself, so an ERP
+    enabled for day values names the days it needs.
 
     What you get instead:
 
@@ -124,85 +126,112 @@ info:
     - **Segment boundaries**: the start value of a device (`baseline_value`,
       `baseline_date`) and its end value. These fall on installation or
       removal dates, which are part of the device record, not a usage series.
-    - **Tenancy boundaries** *(1.2.0 draft, on request)*: the values where
-      one tenancy ends and the next starts, and the consumption between two
-      such days (`parts` on the segment). See below.
+    - **Day values** *(1.2.0 draft, for enabled ERP clients)*: the meter
+      value of single days, and consumption between two days. See below.
 
-    # Values at tenancy boundaries
+    # Day values
 
-    A tenant change in the middle of a month is a billing-relevant boundary
-    (§ 9b HeizkostenV). messpunkt.io does not know the tenancies an ERP
-    keeps, so the ERP names the days: `boundaries` on
-    `GET /usage-units/{id}/consumption`.
-
-    **The rule.** A day *d* in `boundaries` is the **first day of the new
-    tenancy** (move-in day). The day before (*d − 1*, move-out day) belongs
-    fully to the old tenancy. Each boundary has two values: the `end` of the
-    part before it (old tenancy) and the `start` of the part after it (new
-    tenancy).
-
-    1. **Move-out reading.** A reading recorded by hand on the move-out day,
-       typically in the handover protocol, is the `end` of the old tenancy —
-       also when a radio value of the same day exists. If there are several,
-       the latest counts.
-    2. **Move-in reading.** A reading recorded by hand on the move-in day is
-       the `start` of the new tenancy. If there are several, the earliest
-       counts.
-    3. If only one of the two exists, it is both `end` and `start`.
-    4. Without either, `end` and `start` are the same value, the meter value
-       at the **end of the move-out day**:
-       - a radio reading of that day — `status: measured`;
-       - else calculated between the last reading before and the first
-         after: heating (heat meters, heat cost allocators) by degree days,
-         water by days (§ 9b (2) HeizkostenV) — `status: calculated` with
-         `calculation.code` `B1` or `B2`; never across a heat cost allocator
-         reset;
-       - else no value — `status: missing` with a `missing_reason`, never 0.
-
-    A handover reading is `measured` and carries `handover`: whether it was
-    read at move-out or move-in, its date and, if recorded, its time of day.
-
-    **Between move-out and move-in reading.** When both exist and differ,
-    the consumption between them belongs to neither tenancy. The part after
-    the boundary reports it as `gap_before`. messpunkt.io does not allocate
-    it; whether it goes to the owner as vacancy is for the landlord and the
-    billing to decide.
-
-    Without a handover reading, a boundary on the first day of a month takes
-    the month-end value of the day before, exactly as in `readings[]`, so
-    both never differ.
-
-    **Examples.**
+    *1.2.0 draft, not released yet.* An ERP that keeps tenancies needs meter
+    values for single days and consumption to the day, for example at a
+    tenant change. Two query parameters deliver them. A request without them
+    returns exactly what 1.1.0 returns.
 
     | You need | Send |
     | --- | --- |
-    | The value on 14.03.2026 (end of the day) | `from=2026-01-01&to=2026-12-31&boundaries=2026-03-15` → `end` of the part that ends on 14.03. (`end.at = 2026-03-14`) |
-    | The consumption from 03.03.2025 to 12.12.2025 | `from=2025-01-01&to=2025-12-31&boundaries=2025-03-03,2025-12-13` → the part `2025-03-03`–`2025-12-12` |
+    | The meter value of single days | `GET /measuring-points/{id}/readings?days=2026-03-14,2026-06-15` |
+    | The consumption from one day to another | `GET /usage-units/{id}/consumption?granularity=day&from=2026-01-01&to=2026-06-15` (also on `/measuring-points/{id}/readings`) |
 
-    Each device segment then carries `parts`: the consumption between the
-    segment start, every boundary inside the segment and the segment end,
-    computed per device like `period_consumption` (factor, meter swap and
-    heat cost allocator reset stay per device). When no part is `missing`,
-    the `value`s of the parts of a segment plus their `gap_before` add up to
-    `period_consumption.value` (rounding aside).
+    ## Meter value of single days (`days`)
 
-    **Limits — data minimisation.**
+    `days` on `GET /measuring-points/{id}/readings` takes up to 12 ISO 8601
+    dates, comma-separated. A day sent twice counts once.
 
-    - Only ERP clients enabled by messpunkt.io may send `boundaries`; for
-      others the request is refused with `403` (`boundaries-not-enabled`).
-    - At most **12** boundaries per request, each inside the effective range
-      (after `from`, not after `to`). The range ends at the last completed
-      month, so a day in the running month is refused with `400`.
-    - **Yearly limit per usage unit.** Each ERP client may ask for a limited
-      number of **distinct** boundary days per usage unit and calendar year.
-      Asking again for a day already used costs nothing. A day that is the
-      first of a month costs nothing either: its value is a month-end value,
-      which this API delivers anyway. The response reports the use
-      (`boundary_quota`). A request whose new days would exceed the limit is
-      refused as a whole with `422` (`boundary-quota-exceeded`); no day is
-      counted unless the response is `200`.
-    - Only completed days, no values of the running month.
-    - Every request is logged.
+    - `days` excludes `from` and `to`; sending both is rejected with `400`.
+    - Each day must be completed, that is, lie before today in
+      Europe/Berlin; otherwise `400`.
+    - The response has the usual shape. Each device segment whose
+      installation window touches one of the days holds in `readings[]`
+      exactly one entry per requested day inside its installation window,
+      ascending, with `at` = the day. An entry without a value has
+      `status: missing`, `value: null` and a `missing_reason` — never 0.
+    - `period_consumption` is `null` in this mode.
+
+    ## Consumption to the day (`granularity=day`)
+
+    `granularity` has the values `month` (default, the behaviour of 1.1.0)
+    and `day`. It applies to `GET /usage-units/{id}/consumption` and
+    `GET /measuring-points/{id}/readings`.
+
+    - With `granularity=day`, `from` and `to` are taken literally as days
+      instead of being widened to whole months. `to` is capped at yesterday
+      (Europe/Berlin), the way the monthly mode caps at the last completed
+      month.
+    - The consumption of a device segment runs from the meter value at the
+      end of the day before `from` — or from the start value, if the device
+      was installed inside the range — to the value of `to`, or of the
+      removal day. It is computed like `period_consumption` in the monthly
+      mode: factor, meter swap and heat cost allocator reset stay per
+      device.
+    - `readings[]` holds the month-end values inside the range, as before.
+    - The start value and the end value say how they were obtained:
+      `baseline_reading_type`, `baseline_reading_time` and
+      `baseline_calculation` on the segment, `end_reading_type`,
+      `end_reading_time` and `end_calculation` in `period_consumption`.
+
+    ## Kind of a meter value (`reading_type`)
+
+    The fields below exist **only in the day modes** (`days` or
+    `granularity=day`); otherwise they are absent, so a 1.1.0 response stays
+    as it is. With `days` they are on every entry of `readings[]`; with
+    `granularity=day` they are on the start value and the end value of the
+    segment, with the prefixes `baseline_` and `end_`.
+
+    | `reading_type` | Meaning | `status` |
+    | --- | --- | --- |
+    | `month_end` | The value the device itself stored for the end of a month (*Stichtagswert*); it holds for the end of that day (23:59:59). Only this value: a radio value received on the last day of a month is `interim_automatic`. | `measured` |
+    | `interim_automatic` | A radio value received on that day. No time of day is given; it is not known. | `measured` |
+    | `interim_manual` | Read by hand, for example in a handover protocol. | `measured` |
+    | `interim_calculated` | No value on that day; calculated between the last value before and the first value after — heating (heat meters, heat cost allocators) by degree days, water and everything else by days (§ 9b (2) HeizkostenV). Never across a yearly reset of a heat cost allocator. | `calculated` |
+    | `null` | No value. | `missing`; with `days`, the entry carries a `missing_reason` |
+
+    - `reading_time` — `"HH:mm"` (local time) or `null`. Set only for
+      `interim_manual`, and only if the time of day was recorded.
+    - `calculation` — `{ code, method, share }` or `null`. Set only for
+      `interim_calculated`: `code` is `B1` (`method: degree_days`) or `B2`
+      (`method: usage_days`), `share` (0 to 1) is the share of the
+      consumption between the two neighbouring values that falls before the
+      end of the day. The neighbouring values themselves are not delivered.
+    - `missing_reason` — on an entry of `readings[]` with `days`, only with
+      `status: missing`:
+      `before_installation`, `after_removal`, `not_covered` (messpunkt.io
+      does not deliver values of this measuring point for that day),
+      `no_reading_before`, `no_reading_after`, `reset_between`.
+
+    ## Which value counts for a day
+
+    Per device, the first that exists:
+
+    1. A reading taken by hand on that day — `interim_manual`. Of several,
+       the one with the latest time of day counts; a reading without a time
+       counts as earlier than one with a time.
+    2. The month-end value the device stored itself, dated that day —
+       `month_end`.
+    3. A radio value of that day — `interim_automatic`.
+    4. A value calculated as described above — `interim_calculated`.
+    5. Otherwise the value is missing, with a reason.
+
+    ## Enabling and data protection
+
+    - `days` and `granularity=day` are only for ERP clients that
+      messpunkt.io has enabled for them. Any other client gets `403` with
+      the problem type `day-values-not-enabled`. `granularity=month` needs
+      no enabling.
+    - In the sandbox, every client is enabled (once 1.2.0 is released).
+    - There is no quota. Enabling requires a data processing agreement,
+      under which the partner requests only the days it needs for its
+      billing, for example from tenancies.
+    - Only completed days are delivered.
+    - Every request is logged, as it is today.
 
     # Sandbox
 
@@ -363,6 +392,7 @@ info:
     | `400` | `invalid-request` | malformed request, e.g. `from` not a date, `to` before `from`, a range that starts after the last completed month, an unknown `metric` value, an invalid `limit`, `page_cursor` or `property_id`, a malformed `Authorization` header (for example a space inside the token); `detail` names the problem | no — fix the request |
     | `401` | `invalid-token` | token missing, expired, not an access token, wrong audience, or DPoP proof invalid | after refreshing the token |
     | `403` | `insufficient-scope` | token lacks the scope this endpoint needs | no — re-authorize with the scope |
+    | `403` | `day-values-not-enabled` | *(1.2.0 draft)* the request sends `days` or `granularity=day` and the ERP client is not enabled for day values | no — omit the parameters, or ask messpunkt.io |
     | `404` | `resource-not-found` | resource does not exist **or** lies outside your Property scope; also for an `{id}` in the path that is not a UUID | no — see *Implications for ERP clients* |
     | `429` | `too-many-requests` | rate limit exceeded | yes, after `Retry-After` seconds |
     | `500` | `internal-error` | unexpected server error; no `detail` | yes, with exponential backoff; quote `trace_id` if it persists |
@@ -594,7 +624,9 @@ info:
     - The REST API has no fields for resident (Mieter) names or contact
       details. `UsageUnit.name` is the label the landlord gave the unit.
     - Values are monthly at the finest (see *Data resolution*). There is
-      no parameter for daily or per-telegram data, and there will not be.
+      no parameter for per-telegram data, and there will not be. Values for
+      single days exist only for ERP clients enabled for them (see *Day
+      values*, 1.2.0 draft).
 
     # Metrics and units
 
@@ -675,6 +707,12 @@ info:
     month-end data yet and is rejected with `400 invalid-request`; `detail`
     names the last completed month.
 
+    *(1.2.0 draft.)* With `granularity=day` the range is not widened: `from`
+    and `to` are taken as days, and `to` is capped at yesterday
+    (Europe/Berlin). With `days` on `GET /measuring-points/{id}/readings`
+    there is no range at all. Both need an ERP client enabled for them; see
+    *Day values*.
+
     ## Per segment
 
     - `baseline_value` / `baseline_date` — the value the segment's
@@ -687,7 +725,9 @@ info:
       one exists. If no month-end value before `from` is stored — with an
       unknown installation date or one before the range — it is the first
       month-end value known inside the range (`first_known_in_range`), and
-      the consumption before that month is not included.
+      the consumption before that month is not included. With
+      `granularity=day` it is the value at the end of the day before `from`
+      instead of the month-end value before `from`.
     - `baseline_origin` — where `baseline_value` comes from (`recorded`,
       `assumed_zero`, `first_reading`, `portal_rule`,
       `month_end_before_range`, `first_known_in_range`, `none`; see
@@ -745,19 +785,23 @@ info:
     | `measured` | `false` | value reported by the device for that date (telegram or device-stored Stichtagswert) |
     | `calculated` | `true` | interpolated by messpunkt.io at the month boundary between two real readings (`substitution_method` says how) |
     | `substituted` | `true` | extrapolated because the device has not reported since; only at the end of a range, from readings at most 20 days old. **Not produced today** — see below |
-    | `missing` | — | no value could be determined; only on `period_consumption` (then `end_value`, `value` and `billable_value` are `null`) |
+    | `missing` | — | no value could be determined; only on `period_consumption` (then `end_value`, `value` and `billable_value` are `null`) and, with `days`, on an entry of `readings[]` (then `value` is `null`) |
 
     A MeasuringPoint without any value in the range has `data_gap: true`.
     `electricity` and `gas` measuring points always have `data_gap: true`
     (see *Metrics and units*).
 
-    **`substituted` is not produced today.** A range always ends at a
-    completed month end, and for month ends messpunkt.io stores only
+    **`substituted` is not produced today.** In the monthly mode a range
+    always ends at a completed month end, and for month ends messpunkt.io stores only
     interpolated (`calculated`) values. `substitution_method` therefore
     appears only on `calculated` values: `degree_day_weighted` for heat
     meters and heat cost allocators, `linear_interpolation` for all other
     meters. The value and its methods stay in the contract; handle them if
     they appear.
+
+    In the day modes (`days`, `granularity=day`) `reading_type` says more
+    precisely how a value was obtained; `status` stays consistent with it
+    (see *Day values*).
 
     ## Calibration (Eichung)
 
@@ -1488,11 +1532,11 @@ paths:
         `period_consumption.weighted_billable_value` (= `billable_value` ×
         `unit_share`). See *Shared Sectors* in the API overview.
 
-        *(1.2.0)* With `boundaries`, every segment also carries `parts`, split
-        at the end of the day before each boundary day, and the response
-        reports `boundaries` and `boundary_quota`. Only for ERP clients
-        enabled for it; limited per usage unit and year. See *Values at
-        tenancy boundaries*.
+        *(1.2.0 draft, not released yet.)* With `granularity=day`, `from` and
+        `to` are taken as days and the consumption is computed to the day;
+        the start value and the end value of each segment then say how they
+        were obtained (`baseline_reading_type`, `end_reading_type`). Only for
+        ERP clients enabled for it. See *Day values*.
       operationId: getUsageUnitConsumption
       security:
         - OAuth2: [read:readings]
@@ -1564,7 +1608,7 @@ paths:
             items: { $ref: "#/components/schemas/Metric" }
           style: form
           explode: false
-        - $ref: "#/components/parameters/Boundaries"
+        - $ref: "#/components/parameters/Granularity"
       responses:
         "200":
           description: OK
@@ -1572,16 +1616,18 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/UnitConsumption" }
               examples:
-                tenancy_boundaries:
-                  summary: "Cold water with two tenancy boundaries (boundaries=2025-03-03,2025-12-13); the second with move-out and move-in reading"
+                granularity_day:
+                  summary: "Cold water to the day (granularity=day&from=2026-01-01&to=2026-06-15) — the end value is a reading taken by hand at 14:00"
+                  description: |
+                    *(1.2.0 draft.)* The start value is the device's own
+                    month-end value of 2025-12-31, the end value a reading
+                    taken by hand on 2026-06-15. `value` = `end_value` −
+                    `baseline_value` = 151.207 − 138.400.
                   value:
                     usage_unit_id: "08d23bb4-0001-40f3-bd99-40bf33931365"
                     external_ref: null
-                    from: "2025-01-01"
-                    to: "2025-12-31"
-                    boundaries: ["2025-03-03", "2025-12-13"]
-                    boundary_quota:
-                      - { year: 2025, limit: 4, used: 2 }
+                    from: "2026-01-01"
+                    to: "2026-06-15"
                     measuring_points:
                       - measuring_point_id: "a45f8b4a-d595-49e0-8217-dd0b1c4a600f"
                         metric: "water_cold"
@@ -1600,70 +1646,29 @@ paths:
                             resolution: null
                             factor: 1
                             calibration: { state: "ok", valid_until: "2030-12-31" }
-                            baseline_value: 100.000
-                            baseline_date: "2024-12-31"
+                            baseline_value: 138.400
+                            baseline_date: "2025-12-31"
                             baseline_origin: "month_end_before_range"
+                            baseline_reading_type: "month_end"
+                            baseline_reading_time: null
+                            baseline_calculation: null
                             readings:
-                              - { at: "2025-02-28", value: 104.120, status: "measured", is_synthetic: false }
-                              - { at: "2025-03-31", value: 106.150, status: "measured", is_synthetic: false }
-                              - { at: "2025-11-30", value: 128.400, status: "measured", is_synthetic: false }
-                              - { at: "2025-12-31", value: 131.000, status: "measured", is_synthetic: false }
+                              - { at: "2026-01-31", value: 140.105, status: "measured", is_synthetic: false }
+                              - { at: "2026-02-28", value: 141.660, status: "measured", is_synthetic: false }
+                              - { at: "2026-03-31", value: 143.512, status: "measured", is_synthetic: false }
+                              - { at: "2026-04-30", value: 145.398, status: "measured", is_synthetic: false }
+                              - { at: "2026-05-31", value: 148.020, status: "measured", is_synthetic: false }
                             period_consumption:
-                              end_date: "2025-12-31"
-                              end_value: 131.000
+                              end_date: "2026-06-15"
+                              end_value: 151.207
+                              end_reading_type: "interim_manual"
+                              end_reading_time: "14:00"
+                              end_calculation: null
                               status: "measured"
                               substitution_method: null
-                              value: 31.000
-                              billable_value: 31.000
-                              weighted_billable_value: 31.000
-                            parts:
-                              - from: "2025-01-01"
-                                to: "2025-03-02"
-                                start: { at: "2024-12-31", value: 100.000, status: "measured", handover: null }
-                                end:
-                                  at: "2025-03-02"
-                                  value: 104.251
-                                  status: "calculated"
-                                  substitution_method: "linear_interpolation"
-                                  calculation: { code: "B2", method: "usage_days", share: 0.065 }
-                                  handover: null
-                                gap_before: null
-                                status: "calculated"
-                                value: 4.251
-                                billable_value: 4.251
-                                weighted_billable_value: 4.251
-                              - from: "2025-03-03"
-                                to: "2025-12-12"
-                                start:
-                                  at: "2025-03-02"
-                                  value: 104.251
-                                  status: "calculated"
-                                  substitution_method: "linear_interpolation"
-                                  calculation: { code: "B2", method: "usage_days", share: 0.065 }
-                                  handover: null
-                                end:
-                                  at: "2025-12-12"
-                                  value: 129.380
-                                  status: "measured"
-                                  handover: { kind: "move_out", date: "2025-12-12", time: "14:00" }
-                                gap_before: 0
-                                status: "calculated"
-                                value: 25.129
-                                billable_value: 25.129
-                                weighted_billable_value: 25.129
-                              - from: "2025-12-13"
-                                to: "2025-12-31"
-                                start:
-                                  at: "2025-12-12"
-                                  value: 129.410
-                                  status: "measured"
-                                  handover: { kind: "move_in", date: "2025-12-13", time: "08:30" }
-                                end: { at: "2025-12-31", value: 131.000, status: "measured", handover: null }
-                                gap_before: 0.030
-                                status: "measured"
-                                value: 1.590
-                                billable_value: 1.590
-                                weighted_billable_value: 1.590
+                              value: 12.807
+                              billable_value: 12.807
+                              weighted_billable_value: 12.807
                 single_unit:
                   summary: Warm-water meter with a replacement inside the range
                   value:
@@ -1817,67 +1822,9 @@ paths:
                     status: 400
                     detail: "'steam' is not a valid metric."
                     trace_id: "52d8a0f6c13e7b94"
-                boundary_outside_range:
-                  summary: "A boundary day not after `from` or after the effective `to` (also: a day in the running month)"
-                  value:
-                    type: "https://developer.messpunkt.io/errors/#invalid-request"
-                    title: "Invalid request"
-                    status: 400
-                    detail: "boundary 2026-11-15 lies after the effective range end (2026-10-31); only completed months can be split."
-                    trace_id: "7c2e9b14d06a5f83"
-                too_many_boundaries:
-                  summary: More than 12 boundary days
-                  value:
-                    type: "https://developer.messpunkt.io/errors/#invalid-request"
-                    title: "Invalid request"
-                    status: 400
-                    detail: "At most 12 boundaries per request; got 14."
-                    trace_id: "0b6f3d92a71c4e58"
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403":
-          description: |
-            Token valid, but it lacks the `read:readings` scope
-            (`insufficient-scope`), or the request sends `boundaries` and this
-            ERP client is not enabled for them (`boundaries-not-enabled`).
-            Only the first case is fixed by connecting again; for the second,
-            ask messpunkt.io.
-          content:
-            application/problem+json:
-              schema: { $ref: "#/components/schemas/Problem" }
-              examples:
-                insufficient_scope:
-                  summary: Scope missing
-                  value:
-                    type: "https://developer.messpunkt.io/errors/#insufficient-scope"
-                    title: "Scope insufficient"
-                    status: 403
-                    detail: "This endpoint requires the read:readings scope. Request it in the authorization flow and ask the landlord to connect again."
-                    trace_id: "5b1d8e20c7a94f33"
-                boundaries_not_enabled:
-                  summary: "`boundaries` sent by a client that is not enabled for it"
-                  value:
-                    type: "https://developer.messpunkt.io/errors/#boundaries-not-enabled"
-                    title: "Boundaries not enabled"
-                    status: 403
-                    detail: "This client is not enabled for boundaries. Omit the parameter for monthly values."
-                    trace_id: "d84a1c7f29e05b36"
+        "403": { $ref: "#/components/responses/ForbiddenOrDayValuesNotEnabled" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "422":
-          description: |
-            The new boundary days of this request would exceed the yearly
-            limit of this ERP client for the usage unit. The whole request is
-            refused and no day is counted. Not a rate limit — do not retry
-            the same request. Days already used and first days of a month
-            stay available.
-          content:
-            application/problem+json:
-              schema: { $ref: "#/components/schemas/Problem" }
-              example:
-                type: "https://developer.messpunkt.io/errors/#boundary-quota-exceeded"
-                title: "Boundary limit reached"
-                status: 422
-                detail: "Usage unit 08d23bb4-0001-40f3-bd99-40bf33931365, year 2025: limit 4 boundary days, 4 used, this request adds 1."
-                trace_id: "3e7a50c1b94d2f68"
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "500": { $ref: "#/components/responses/InternalError" }
         "503": { $ref: "#/components/responses/ServiceUnavailable" }
@@ -1990,6 +1937,18 @@ paths:
         MeasuringPoint — month-end readings per device segment plus the
         segment's billable period consumption. Resolution is monthly at the
         finest; see *Meter readings and consumption* in the API overview.
+
+        *(1.2.0 draft, not released yet.)* Two modes for ERP clients enabled
+        for day values, see *Day values*:
+
+        - `days` — the meter value of up to 12 single days. `readings[]`
+          then holds one entry per requested day inside the installation
+          window of the device, each with `reading_type`, and
+          `period_consumption` is `null`. `days` excludes `from` and `to`.
+        - `granularity=day` — `from` and `to` are taken as days and the
+          consumption is computed to the day.
+
+        Without `days`, `from` and `to` are required.
       operationId: getMeasuringPointReadings
       security:
         - OAuth2: [read:readings]
@@ -2012,8 +1971,10 @@ paths:
                     flag = " (calculated)" if rd["is_synthetic"] else ""
                     print(seg["serial"], rd["at"], rd["value"], flag)
       parameters:
-        - $ref: "#/components/parameters/From"
-        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/ReadingsFrom"
+        - $ref: "#/components/parameters/ReadingsTo"
+        - $ref: "#/components/parameters/Granularity"
+        - $ref: "#/components/parameters/Days"
       responses:
         "200":
           description: OK
@@ -2021,6 +1982,86 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/MeasuringPointConsumption" }
               examples:
+                single_days:
+                  summary: "Meter value of two days (days=2026-03-14,2026-06-15) — a radio value and a reading taken by hand"
+                  description: |
+                    *(1.2.0 draft.)* One entry per requested day;
+                    `period_consumption` is `null` in this mode.
+                  value:
+                    measuring_point_id: "a45f8b4a-d595-49e0-8217-dd0b1c4a600f"
+                    metric: "water_cold"
+                    obis: null
+                    unit: "m3"
+                    is_difference_meter: false
+                    data_gap: false
+                    segments:
+                      - device_id: "613ee53e-e9dc-415f-a9d5-772422cedd23"
+                        serial: "12345"
+                        manufacturer: "SON"
+                        installed_at: "2019-06-01"
+                        deinstalled_at: null
+                        replacement_reason: null
+                        resolution: null
+                        factor: 1
+                        calibration: { state: "ok", valid_until: "2030-12-31" }
+                        readings:
+                          - at: "2026-03-14"
+                            value: 142.318
+                            status: "measured"
+                            is_synthetic: false
+                            reading_type: "interim_automatic"
+                            reading_time: null
+                            calculation: null
+                          - at: "2026-06-15"
+                            value: 151.207
+                            status: "measured"
+                            is_synthetic: false
+                            reading_type: "interim_manual"
+                            reading_time: "14:00"
+                            calculation: null
+                        period_consumption: null
+                single_days_calculated_and_missing:
+                  summary: "Meter value of two days (days=2026-04-10,2026-11-20) — one calculated, one missing"
+                  description: |
+                    *(1.2.0 draft.)* No value was received on 2026-04-10. The
+                    last value before is 6 days older, the first after 9 days
+                    younger, so 6 of 15 days fall before the end of the day:
+                    `share` = 0.4, by days (`B2`). The device has not reported
+                    since before 2026-11-20, so that day has no value.
+                  value:
+                    measuring_point_id: "4c1e7a92-0b35-4d6f-8a21-9e3f5b7c1d04"
+                    metric: "water_warm"
+                    obis: null
+                    unit: "m3"
+                    is_difference_meter: false
+                    data_gap: false
+                    segments:
+                      - device_id: "9b2d4f60-13a7-4e8c-b5d9-2f6a8c0e1b37"
+                        serial: "36391204"
+                        manufacturer: "SON"
+                        installed_at: "2021-09-01"
+                        deinstalled_at: null
+                        replacement_reason: null
+                        resolution: null
+                        factor: 1
+                        calibration: { state: "ok", valid_until: "2027-12-31" }
+                        readings:
+                          - at: "2026-04-10"
+                            value: 57.340
+                            status: "calculated"
+                            is_synthetic: true
+                            reading_type: "interim_calculated"
+                            reading_time: null
+                            calculation: { code: "B2", method: "usage_days", share: 0.4 }
+                          - at: "2026-11-20"
+                            value: null
+                            status: "missing"
+                            is_synthetic: false
+                            reading_type: null
+                            reading_time: null
+                            calculation: null
+                            missing_reason: "no_reading_after"
+                        period_consumption: null
                 hca_with_factor:
                   summary: Heat cost allocator — raw units × factor = billable
                   value:
@@ -2296,7 +2337,7 @@ paths:
                     data_gap: false
                     segments: []
         "400":
-          description: Invalid query range — fix the request, do not retry.
+          description: Invalid query range or `days` list — fix the request, do not retry.
           content:
             application/problem+json:
               schema: { $ref: "#/components/schemas/Problem" }
@@ -2325,8 +2366,32 @@ paths:
                     status: 400
                     detail: "The range starts after the last completed month (2026-08-31); no month-end data exists yet."
                     trace_id: "e6b03f9d27c4a158"
+                days_with_range:
+                  summary: "`days` together with `from` or `to` (1.2.0 draft)"
+                  value:
+                    type: "https://developer.messpunkt.io/errors/#invalid-request"
+                    title: "Invalid request"
+                    status: 400
+                    detail: "days cannot be combined with from or to."
+                    trace_id: "7c2e9b14d06a5f83"
+                too_many_days:
+                  summary: More than 12 days (1.2.0 draft)
+                  value:
+                    type: "https://developer.messpunkt.io/errors/#invalid-request"
+                    title: "Invalid request"
+                    status: 400
+                    detail: "At most 12 days per request; got 14."
+                    trace_id: "0b6f3d92a71c4e58"
+                day_not_completed:
+                  summary: A day that is not completed — today or later in Europe/Berlin (1.2.0 draft)
+                  value:
+                    type: "https://developer.messpunkt.io/errors/#invalid-request"
+                    title: "Invalid request"
+                    status: 400
+                    detail: "Day 2026-12-01 is not completed; days must lie before today (Europe/Berlin)."
+                    trace_id: "a93d5e17f2084b6c"
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
+        "403": { $ref: "#/components/responses/ForbiddenOrDayValuesNotEnabled" }
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "500": { $ref: "#/components/responses/InternalError" }
@@ -2396,7 +2461,7 @@ components:
       required: true
       description: |
         Start of the query range (ISO 8601 date, inclusive). Widened to the
-        first day of its month.
+        first day of its month; with `granularity=day` taken as that day.
       schema: { type: string, format: date }
       example: "2025-01-01"
     To:
@@ -2406,30 +2471,72 @@ components:
       description: |
         End of the query range (ISO 8601 date, inclusive). Widened to the
         last day of its month and capped at the end of the last completed
-        month. Must not be before `from` (otherwise `400`). If the whole
-        range lies after the last completed month, the request is rejected
-        with `400`.
+        month; with `granularity=day` taken as that day and capped at
+        yesterday (Europe/Berlin). Must not be before `from` (otherwise
+        `400`). If the whole range lies after the last completed month, the
+        request is rejected with `400`.
       schema: { type: string, format: date }
       example: "2025-12-31"
-    Boundaries:
-      name: boundaries
+    ReadingsFrom:
+      name: from
       in: query
       required: false
       description: |
-        *(1.2.0 draft, not released yet; ERP clients enabled for it only.)* Days on which a tenancy
-        starts (move-in days, ISO 8601 dates, comma-separated). Each one
-        splits the device segments of the unit at the end of the day before;
-        see *Values at tenancy boundaries*. At most 12 per request, each
-        after `from` and not after `to` (the effective range). Counts against
-        the yearly limit per usage unit, except days already used and first
-        days of a month. Omit for the monthly result.
+        Start of the query range (ISO 8601 date, inclusive). Widened to the
+        first day of its month; with `granularity=day` taken as that day.
+        **Required unless `days` is sent**; must not be sent together with
+        `days`. *(1.2.0 draft: was always required.)*
+      schema: { type: string, format: date }
+      example: "2025-01-01"
+    ReadingsTo:
+      name: to
+      in: query
+      required: false
+      description: |
+        End of the query range (ISO 8601 date, inclusive). Widened to the
+        last day of its month and capped at the end of the last completed
+        month; with `granularity=day` taken as that day and capped at
+        yesterday (Europe/Berlin). Must not be before `from` (otherwise
+        `400`). If the whole range lies after the last completed month, the
+        request is rejected with `400`. **Required unless `days` is sent**;
+        must not be sent together with `days`. *(1.2.0 draft: was always
+        required.)*
+      schema: { type: string, format: date }
+      example: "2025-12-31"
+    Granularity:
+      name: granularity
+      in: query
+      required: false
+      description: |
+        *(1.2.0 draft, not released yet.)* `month` (default) — `from` and
+        `to` are widened to whole months, as in 1.1.0. `day` — `from` and
+        `to` are taken as days, `to` is capped at yesterday (Europe/Berlin),
+        and the consumption is computed to the day; see *Day values*.
+        `day` is only for ERP clients enabled for day values (otherwise
+        `403`, `day-values-not-enabled`).
+      schema:
+        type: string
+        enum: [month, day]
+        default: month
+      example: day
+    Days:
+      name: days
+      in: query
+      required: false
+      description: |
+        *(1.2.0 draft, not released yet; ERP clients enabled for day values
+        only, otherwise `403`, `day-values-not-enabled`.)* Days whose meter
+        value is requested (ISO 8601 dates, comma-separated), at most 12. A
+        day sent twice counts once. Each day must be completed, that is, lie
+        before today in Europe/Berlin (otherwise `400`). Excludes `from` and
+        `to`: sending both is rejected with `400`. See *Day values*.
       schema:
         type: array
         maxItems: 12
         items: { type: string, format: date }
       style: form
       explode: false
-      example: ["2025-03-03", "2025-12-13"]
+      example: ["2026-03-14", "2026-06-15"]
     PropertyId:
       name: id
       in: path
@@ -2479,6 +2586,33 @@ components:
             status: 403
             detail: "This endpoint requires the read:readings scope. Request it in the authorization flow and ask the landlord to connect again."
             trace_id: "5b1d8e20c7a94f33"
+    ForbiddenOrDayValuesNotEnabled:
+      description: |
+        Token valid, but it lacks the `read:readings` scope
+        (`insufficient-scope`), or — 1.2.0 draft — the request sends `days`
+        or `granularity=day` and this ERP client is not enabled for day
+        values (`day-values-not-enabled`). Connecting again fixes only the
+        first case.
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+          examples:
+            insufficient_scope:
+              summary: Scope missing
+              value:
+                type: "https://developer.messpunkt.io/errors/#insufficient-scope"
+                title: "Scope insufficient"
+                status: 403
+                detail: "This endpoint requires the read:readings scope. Request it in the authorization flow and ask the landlord to connect again."
+                trace_id: "5b1d8e20c7a94f33"
+            day_values_not_enabled:
+              summary: "`days` or `granularity=day` sent by a client that is not enabled for day values"
+              value:
+                type: "https://developer.messpunkt.io/errors/#day-values-not-enabled"
+                title: "Day values not enabled"
+                status: 403
+                detail: "This client is not enabled for day values. Omit days and granularity=day for monthly values."
+                trace_id: "d84a1c7f29e05b36"
     NotFound:
       description: |
         The resource does not exist, or it exists outside the Property scope
@@ -2910,37 +3044,14 @@ components:
         from:
           type: string
           format: date
-          description: Effective start of the range (first day of a month).
+          description: Effective start of the range (first day of a month; with `granularity=day` the day sent as `from`).
         to:
           type: string
           format: date
-          description: Effective end of the range (last day of a completed month).
+          description: Effective end of the range (last day of a completed month; with `granularity=day` the day sent as `to`, at most yesterday).
         measuring_points:
           type: array
           items: { $ref: "#/components/schemas/MeasuringPointConsumption" }
-        boundaries:
-          type: array
-          description: |
-            The boundary days of the request, ascending, without duplicates.
-            Present only when `boundaries` was sent. *(Added in 1.2.0.)*
-          items: { type: string, format: date }
-        boundary_quota:
-          type: array
-          description: |
-            Use of the yearly boundary limit for this usage unit and ERP
-            client, one entry per calendar year touched by the request,
-            after this request. Present only when `boundaries` was sent.
-            *(Added in 1.2.0.)*
-          items: { $ref: "#/components/schemas/BoundaryQuota" }
-
-    BoundaryQuota:
-      type: object
-      required: [year, limit, used]
-      description: Use of the yearly boundary limit. *(Added in 1.2.0.)*
-      properties:
-        year:  { type: integer, example: 2025 }
-        limit: { type: integer, description: "Distinct boundary days allowed per usage unit and calendar year; agreed per ERP client.", example: 4 }
-        used:  { type: integer, description: "Distinct boundary days used so far, including this request.", example: 2 }
 
     MeasuringPointConsumption:
       type: object
@@ -3008,190 +3119,116 @@ components:
             the range.
           example: "2024-12-31"
         baseline_origin: { $ref: "#/components/schemas/BaselineOrigin" }
+        baseline_reading_type:
+          $ref: "#/components/schemas/ReadingType"
+          description: |
+            How `baseline_value` was obtained. Present only with
+            `granularity=day`. *(Added in 1.2.0.)*
+        baseline_reading_time:
+          $ref: "#/components/schemas/ReadingTime"
+          description: |
+            Time of day of `baseline_value`, see `ReadingTime`. Present only
+            with `granularity=day`. *(Added in 1.2.0.)*
+        baseline_calculation:
+          $ref: "#/components/schemas/ReadingCalculation"
+          description: |
+            How a calculated `baseline_value` was derived, see
+            `ReadingCalculation`. Present only with `granularity=day`.
+            *(Added in 1.2.0.)*
         readings:
           type: array
           description: |
             One month-end reading per calendar month inside both the query
             range and the installation window, ascending. Months without a
-            value are omitted. Never finer than monthly.
+            value are omitted. Never finer than monthly — except with
+            `days` *(1.2.0)*: then one entry per requested day inside the
+            installation window, ascending, also for a day without a value
+            (`status: missing`).
           items: { $ref: "#/components/schemas/MeterReading" }
         period_consumption:
-          $ref: "#/components/schemas/PeriodConsumption"
-        parts:
-          type: array
-          description: |
-            Present only when `boundaries` was sent: the segment split at
-            every boundary inside it, ascending, without gaps. A boundary
-            outside the installation window of the device does not split
-            this segment. The `start` of the first part repeats the segment's
-            baseline (`baseline_date`, `baseline_value`), the `end` of the last
-            part repeats `period_consumption` (`end_date`, `end_value`, status);
-            where those are `null`, the edge is `missing`. When no part is
-            `missing`, the `value`s plus the `gap_before`s add up to
-            `period_consumption.value` (rounding aside). *(Added in 1.2.0.)*
-          items: { $ref: "#/components/schemas/SegmentPart" }
+          description: "`null` when `days` was sent *(1.2.0)*; an object otherwise."
+          oneOf:
+            - $ref: "#/components/schemas/PeriodConsumption"
+            - type: "null"
 
-    SegmentPart:
-      type: object
-      required: [from, to, start, end, gap_before, status, value, billable_value]
+    ReadingType:
+      type: [string, "null"]
       description: |
-        Consumption of a device between two boundaries — the segment start,
-        a tenancy boundary or the segment end. *(Added in 1.2.0.)*
-      properties:
-        from:
-          type: string
-          format: date
-          description: First day of the part (the segment start or a boundary day).
-          example: "2025-03-03"
-        to:
-          type: string
-          format: date
-          description: Last day of the part (the day before the next boundary, or the segment end).
-          example: "2025-12-12"
-        start:
-          $ref: "#/components/schemas/BoundaryValue"
-          description: |
-            The value at which the part starts. After a tenancy boundary it is
-            the start of the new tenancy, which differs from the `end` of the
-            previous part when both a move-out and a move-in reading exist.
-        end:
-          $ref: "#/components/schemas/BoundaryValue"
-          description: The value at which the part ends (for the old tenancy, the move-out value).
-        gap_before:
-          type: [number, "null"]
-          description: |
-            Raw consumption between the `end` of the previous part and the
-            `start` of this part — between a move-out and a move-in reading
-            (without factor). It belongs to neither tenancy. `0` when both
-            values are the same; `null` for the first part of a segment or
-            when one of the two values is missing.
-          example: 0.030
-        status:
-          type: string
-          description: |
-            `missing` if `start` or `end` is missing, else `calculated` if
-            one of them is calculated, else `measured`.
-          enum: [measured, calculated, missing]
-        value:
-          type: [number, "null"]
-          description: |
-            Raw consumption of the part from `start` to `end`, computed like
-            `period_consumption.value` (also across a heat cost allocator
-            reset); `gap_before` is not included. `null` when `status = missing`.
-          example: 25.250
-        billable_value:
-          type: [number, "null"]
-          description: "`value × factor`; `null` when `status = missing`."
-          example: 25.250
-        weighted_billable_value:
-          type: [number, "null"]
-          description: |
-            `billable_value` weighted with the unit's share for the days of
-            the part, rounded like `billable_value`. Omitted when
-            `billable_value` is `null`.
-          example: 25.250
-
-    BoundaryValue:
-      type: object
-      required: [at, value, status]
-      description: |
-        The meter value at the end of the day `at`, with how it was
-        obtained (see *Values at tenancy boundaries*). *(Added in 1.2.0.)*
-      properties:
-        at:
-          type: string
-          format: date
-          description: |
-            The boundary the value belongs to: the day before a boundary day
-            (move-out day), or the date of the segment's baseline or end
-            value. A move-in reading also has the move-out day here; when it
-            was read is in `handover`.
-          example: "2025-12-12"
-        value:
-          type: [number, "null"]
-          description: "`null` when `status = missing` — never 0."
-          example: 129.406
-        status:
-          type: string
-          description: |
-            - `measured` — a handover reading (see `handover`), else a
-              radio or manual reading of that day
-            - `calculated` — split between the neighbouring readings, see
-              `calculation`
-            - `missing` — no value, see `missing_reason`
-          enum: [measured, calculated, missing]
-        substitution_method:
-          $ref: "#/components/schemas/SubstitutionMethod"
-        calculation:
-          $ref: "#/components/schemas/BoundaryCalculation"
-        handover:
-          $ref: "#/components/schemas/Handover"
-        missing_reason:
-          type: [string, "null"]
-          description: |
-            Why there is no value; `null` unless `status = missing`. Tolerate
-            values not listed here.
-            - `before_installation`, `after_removal` — the day lies outside
-              the installation window of the device
-            - `not_covered` — messpunkt.io does not deliver values of this
-              measuring point for that day
-            - `no_reading_before`, `no_reading_after` — no reading to split
-              between
-            - `reset_between` — a heat cost allocator reset lies between the
-              neighbouring readings; it is never split across
-          enum: [null, before_installation, after_removal, not_covered, no_reading_before, no_reading_after, reset_between]
-
-    Handover:
-      type: [object, "null"]
-      required: [kind, date, time]
-      description: |
-        Present when `value` is a reading recorded by hand at the tenancy
-        boundary, for example from a handover protocol; `null` otherwise.
-        Only at tenancy boundaries, never at the segment edges.
+        Kind of a meter value in the day modes (`days`, `granularity=day`);
+        `null` when there is no value. Tolerate values not listed here.
         *(Added in 1.2.0.)*
-      properties:
-        kind:
-          type: string
-          description: "`move_out` — read on the move-out day; `move_in` — read on the move-in day."
-          enum: [move_out, move_in]
-          example: move_out
-        date:
-          type: string
-          format: date
-          example: "2025-12-12"
-        time:
-          type: [string, "null"]
-          description: Local time of the reading (`HH:mm`) as recorded; `null` if not recorded.
-          example: "14:00"
+        - `month_end` — the value the device itself stored for the end of a
+          month (Stichtagswert); it holds for the end of that day
+          (23:59:59). Only this value: a radio value received on the last
+          day of a month is `interim_automatic`
+        - `interim_automatic` — a radio value received on that day. No time
+          of day is given; it is not known
+        - `interim_manual` — read by hand, for example in a handover
+          protocol
+        - `interim_calculated` — no value on that day; calculated between
+          the last value before and the first value after, see `calculation`
 
-    BoundaryCalculation:
+        `status` goes with it: `measured` for `month_end`,
+        `interim_automatic` and `interim_manual`, `calculated` for
+        `interim_calculated`, `missing` for `null` (with `days`, the
+        reading then carries a `missing_reason`).
+      enum: [month_end, interim_automatic, interim_manual, interim_calculated, null]
+      example: interim_automatic
+
+    ReadingTime:
+      type: [string, "null"]
+      pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+      description: |
+        Local time of a reading taken by hand (`HH:mm`). Set only for
+        `interim_manual`, and only if the time of day was recorded; `null`
+        otherwise. *(Added in 1.2.0.)*
+      example: "14:00"
+
+    MissingReason:
+      type: [string, "null"]
+      description: |
+        Why a requested day has no value. Set only when `status = missing`;
+        otherwise `null` or absent. Tolerate values not listed here.
+        *(Added in 1.2.0.)*
+        - `before_installation`, `after_removal` — the day lies outside
+          the installation window of the device
+        - `not_covered` — messpunkt.io does not deliver values of this
+          measuring point for that day
+        - `no_reading_before`, `no_reading_after` — no value to calculate
+          between
+        - `reset_between` — a yearly reset of a heat cost allocator lies
+          between the neighbouring values; a value is never calculated
+          across it
+      enum: [null, before_installation, after_removal, not_covered, no_reading_before, no_reading_after, reset_between]
+
+    ReadingCalculation:
       type: [object, "null"]
       required: [code, method, share]
       description: |
-        How a `calculated` value at a tenancy boundary was derived; `null`
-        otherwise. At the segment edges (baseline, month end, end value) a
-        `calculated` value keeps its `substitution_method` and has no
-        `calculation`. Only the share is given, not the neighbouring readings: they would
-        add dated values outside the yearly limit. *(Added in 1.2.0.)*
+        How an `interim_calculated` value was derived; `null` for every
+        other kind. Only the share is given, not the neighbouring values.
+        *(Added in 1.2.0.)*
       properties:
         code:
           type: string
           description: |
-            Mark for the billing document. `B1` — by degree days (heat meters,
-            heat cost allocators); `B2` — by days (water, electricity, gas).
+            `B1` — by degree days (heat meters, heat cost allocators); `B2`
+            — by days (water and everything else), § 9b (2) HeizkostenV.
             Tolerate other codes.
           enum: [B1, B2]
         method:
           type: string
+          description: "`degree_days` with `B1`, `usage_days` with `B2`."
           enum: [degree_days, usage_days]
         share:
           type: number
           minimum: 0
           maximum: 1
           description: |
-            Share of the consumption between the neighbouring readings that
-            falls before the end of `at` (degree days or days).
-          example: 0.387
+            Share of the consumption between the two neighbouring values
+            that falls before the end of the day (by degree days or by
+            days).
+          example: 0.4
 
     Calibration:
       type: object
@@ -3290,6 +3327,22 @@ components:
             on that date is never replaced by an earlier one
             (`status = missing`).
           example: "2025-12-31"
+        end_reading_type:
+          $ref: "#/components/schemas/ReadingType"
+          description: |
+            How `end_value` was obtained. Present only with
+            `granularity=day`. *(Added in 1.2.0.)*
+        end_reading_time:
+          $ref: "#/components/schemas/ReadingTime"
+          description: |
+            Time of day of `end_value`, see `ReadingTime`. Present only with
+            `granularity=day`. *(Added in 1.2.0.)*
+        end_calculation:
+          $ref: "#/components/schemas/ReadingCalculation"
+          description: |
+            How a calculated `end_value` was derived, see
+            `ReadingCalculation`. Present only with `granularity=day`.
+            *(Added in 1.2.0.)*
         end_value:
           type: [number, "null"]
           description: |
@@ -3330,16 +3383,23 @@ components:
     MeterReading:
       type: object
       required: [at, value, status, is_synthetic]
-      description: A month-end value (Monatsendwert / Stichtagswert).
+      description: |
+        A month-end value (Monatsendwert / Stichtagswert). With `days`
+        *(1.2.0)*: the meter value of a requested day, with `reading_type`,
+        `reading_time` and `calculation`; these three are absent otherwise.
       properties:
         at:
           type: string
           format: date
           description: |
             Last day of a calendar month; the value is the meter reading at
-            the end of that day. *(Changed in rc.3: was a date-time.)*
+            the end of that day. With `days` *(1.2.0)*: the requested day.
+            *(Changed in rc.3: was a date-time.)*
           example: "2025-01-31"
-        value: { type: number, example: 1234.567 }
+        value:
+          type: [number, "null"]
+          description: "`null` only with `days` *(1.2.0)* and `status = missing` — never 0 instead."
+          example: 1234.567
         status:
           $ref: "#/components/schemas/ReadingStatus"
         is_synthetic:
@@ -3351,6 +3411,18 @@ components:
             Always `true` for `calculated` and `substituted`, `false` for
             `measured`.
         substitution_method: { $ref: "#/components/schemas/SubstitutionMethod" }
+        reading_type:
+          $ref: "#/components/schemas/ReadingType"
+          description: Kind of the value. Present only with `days`. *(Added in 1.2.0.)*
+        reading_time:
+          $ref: "#/components/schemas/ReadingTime"
+          description: Time of day, see `ReadingTime`. Present only with `days`. *(Added in 1.2.0.)*
+        calculation:
+          $ref: "#/components/schemas/ReadingCalculation"
+          description: How a calculated value was derived, see `ReadingCalculation`. Present only with `days`. *(Added in 1.2.0.)*
+        missing_reason:
+          $ref: "#/components/schemas/MissingReason"
+          description: Why the day has no value. Only with `days` and `status = missing`. *(Added in 1.2.0.)*
 
     ReadingStatus:
       type: string
@@ -3366,7 +3438,12 @@ components:
           end at a completed month end, where messpunkt.io stores only
           `calculated` values.
         - `missing` — no value could be determined; appears only on
-          `period_consumption`
+          `period_consumption` and, with `days` *(1.2.0)*, on a reading of a
+          requested day
+
+        In the day modes *(1.2.0)* `reading_type` says more precisely how a
+        value was obtained; there `calculated` also stands for a value
+        calculated for a single day (`interim_calculated`).
 
         The calibration of the device is not a status: see `calibration` on
         the segment.

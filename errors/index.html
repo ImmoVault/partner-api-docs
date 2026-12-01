@@ -150,23 +150,17 @@ content-type: application/problem+json
             <td class="retry"><span class="pill no">No</span></td>
             <td>Token is valid but lacks a scope required for this endpoint (e.g. calling a <code>read:readings</code> endpoint with only <code>read:units</code>). Re-authorize requesting the missing scope.</td>
           </tr>
-          <tr id="boundaries-not-enabled">
+          <tr id="day-values-not-enabled">
             <td class="status"><code>403</code></td>
-            <td><code>boundaries-not-enabled</code></td>
+            <td><code>day-values-not-enabled</code></td>
             <td class="retry"><span class="pill no">No</span></td>
-            <td>The request sends <code>boundaries</code>, and this ERP client is not enabled for values at tenancy boundaries (since 1.2.0). Connecting again does not help. Omit the parameter for monthly values, or ask messpunkt.io to enable the client.</td>
+            <td>The request sends <code>days</code> or <code>granularity=day</code>, and this ERP client is not enabled for day values (1.2.0 draft, not released yet). Connecting again does not help. Omit the parameters for monthly values, or ask messpunkt.io to enable the client.</td>
           </tr>
           <tr id="resource-not-found">
             <td class="status"><code>404</code></td>
             <td><code>resource-not-found</code></td>
             <td class="retry"><span class="pill no">No</span></td>
             <td>Either the resource doesn't exist, <strong>or it exists but is outside your Property scope</strong>; an ID in the path that is not a UUID gets the same answer. The API deliberately does not distinguish these — see <em>Property scope</em> in the Reference. Treat <code>404</code> on a previously-known ID as "access revoked"; refresh your Property list via <code>/whoami</code> and re-fetch <code>/properties</code>.</td>
-          </tr>
-          <tr id="boundary-quota-exceeded">
-            <td class="status"><code>422</code></td>
-            <td><code>boundary-quota-exceeded</code></td>
-            <td class="retry"><span class="pill no">No</span></td>
-            <td>The new boundary days of the request would exceed the yearly limit of this ERP client for the usage unit (since 1.2.0). The whole request is refused and no day is counted. <code>detail</code> names the unit, the year, the limit and the use. This is not a rate limit: do not retry. Days already used and first days of a month stay available; see <em>Values at tenancy boundaries</em> in the Reference.</td>
           </tr>
           <tr id="too-many-requests">
             <td class="status"><code>429</code></td>

@@ -112,19 +112,21 @@
           <span class="date">unreleased</span>
           <span class="status">Draft</span>
         </div>
-        <p><strong>Draft, published for review — not released yet: neither production nor the sandbox offers it.</strong> Additive, no breaking change. A request without the new parameter returns exactly what it returned in 1.1.0.</p>
+        <p><strong>Draft, published for review — not released yet: neither production nor the sandbox offers it.</strong> Additive, no breaking change. A request without the new parameters returns exactly what it returned in 1.1.0.</p>
         <div class="change-group added">
           <h3>Added</h3>
           <ul>
-            <li><strong>Values at tenancy boundaries</strong> on <code>GET /usage-units/{id}/consumption</code>: the optional parameter <code>boundaries</code> takes up to 12 move-in days. Each splits the device segments of the unit at the end of the day before; every segment then carries <code>parts</code> (<code>SegmentPart</code>: <code>from</code>, <code>to</code>, <code>start</code>, <code>end</code>, <code>status</code>, <code>value</code>, <code>billable_value</code>, <code>weighted_billable_value</code>). A boundary value is a reading, else calculated between the neighbouring readings (<code>calculation.code</code> <code>B1</code> degree days, <code>B2</code> days), else <code>missing</code> with a <code>missing_reason</code>. </li>
-            <li><strong>Move-out and move-in readings:</strong> each boundary has two values, the <code>end</code> of the old tenancy and the <code>start</code> of the new one. A reading recorded by hand on the move-out day (handover protocol) is the <code>end</code>, also when a radio value of the same day exists; one recorded on the move-in day is the <code>start</code>. Such a value carries <code>handover</code> (<code>kind</code>, <code>date</code>, <code>time</code>). Consumption between the two readings belongs to neither tenancy and is reported as <code>gap_before</code> on the part after the boundary; per segment, the parts plus their <code>gap_before</code> add up to <code>period_consumption.value</code>.</li>
-            <li><strong>Limits:</strong> only for ERP clients enabled by messpunkt.io (otherwise <code>403 boundaries-not-enabled</code>); a yearly limit of distinct boundary days per usage unit, reported in <code>boundary_quota</code> (over the limit: <code>422 boundary-quota-exceeded</code>, nothing counted). Days already used and first days of a month cost nothing. Only completed months.</li>
+            <li><strong>Meter value of single days:</strong> the optional parameter <code>days</code> on <code>GET /measuring-points/{id}/readings</code> takes up to 12 completed days (comma-separated) instead of <code>from</code>/<code>to</code>. Each device segment then holds one entry per requested day in <code>readings[]</code>; <code>period_consumption</code> is <code>null</code>. A day without a value has <code>status: missing</code>, <code>value: null</code> and a <code>missing_reason</code>.</li>
+            <li><strong>Consumption to the day:</strong> the optional parameter <code>granularity</code> (<code>month</code>, the default, or <code>day</code>) on <code>GET /usage-units/{id}/consumption</code> and <code>GET /measuring-points/{id}/readings</code>. With <code>day</code>, <code>from</code> and <code>to</code> are taken as days instead of being widened to whole months, and <code>to</code> is capped at yesterday.</li>
+            <li><strong>Kind of a meter value</strong>, only in these two modes: <code>reading_type</code> (<code>month_end</code>, <code>interim_automatic</code>, <code>interim_manual</code>, <code>interim_calculated</code>), <code>reading_time</code> (<code>HH:mm</code>, for a reading taken by hand) and <code>calculation</code> (<code>code</code> <code>B1</code> degree days or <code>B2</code> days, <code>method</code>, <code>share</code>). With <code>days</code> they are on each reading; with <code>granularity=day</code> on the start value (<code>baseline_reading_type</code>, <code>baseline_reading_time</code>, <code>baseline_calculation</code>) and the end value (<code>end_reading_type</code>, <code>end_reading_time</code>, <code>end_calculation</code>) of a segment.</li>
+            <li><strong>Enabling:</strong> <code>days</code> and <code>granularity=day</code> are only for ERP clients enabled by messpunkt.io, otherwise <code>403 day-values-not-enabled</code>. Only completed days.</li>
           </ul>
         </div>
         <div class="change-group changed">
           <h3>Changed</h3>
           <ul>
-            <li><strong>Data resolution:</strong> the overview no longer says that no query parameter unlocks values finer than a month. It describes the one parameter that does, its limits and why they keep the API free of daily series.</li>
+            <li><strong>Data resolution:</strong> the overview no longer says that no query parameter unlocks values finer than a month. It describes the two parameters that do, and that they need an ERP client enabled for them.</li>
+            <li><code>from</code> and <code>to</code> on <code>GET /measuring-points/{id}/readings</code> are required only when <code>days</code> is not sent.</li>
           </ul>
         </div>
       </section>
