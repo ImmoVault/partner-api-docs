@@ -42,6 +42,8 @@ and unzip it anywhere. In Bruno: **Open Collection** → pick the unzipped folde
 | 11 | Get Measuring Point | `GET /v1/measuring-points/{id}` |
 | 12 | Get Measuring Point Readings | `GET /v1/measuring-points/{id}/readings` |
 | 13 | List Property Measuring Points | `GET /v1/properties/{id}/measuring-points` |
+| 15 | Get Measuring Point Readings — Single Days | `days=…`, day values (1.2.0) |
+| 16 | Get Consumption — To the Day | `granularity=day`, day values (1.2.0) |
 
 Each request has its own `docs {}` block with the expected response shape
 and a hint for what to try next.

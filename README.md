@@ -4,8 +4,8 @@
 ![OAuth](https://img.shields.io/badge/OAuth-2.1%20%2B%20PKCE-1e534a?style=flat-square)
 ![DPoP](https://img.shields.io/badge/DPoP-optional%20(RFC%209449)-1e534a?style=flat-square)
 ![AI-ready](https://img.shields.io/badge/AI--ready-tool%20schemas%20%2B%20llms.txt-1e534a?style=flat-square)
-![Status](https://img.shields.io/badge/status-production%20live%20%C2%B7%20GA%20pending-f2c94c?style=flat-square)
-![Version](https://img.shields.io/badge/V1-1.1.0-2d9cdb?style=flat-square)
+![Status](https://img.shields.io/badge/status-generally%20available-2ea44f?style=flat-square)
+![Version](https://img.shields.io/badge/V1-1.2.0-2d9cdb?style=flat-square)
 
 **Partner-facing API documentation for [messpunkt.io](https://messpunkt.io)** — the metering platform for German real estate. This repo hosts the OpenAPI 3.1 specification and the rendered documentation at **https://developer.messpunkt.io**.
 
@@ -48,7 +48,7 @@ The MCP tool reference is generated from the server's `tools/list` snapshot (`mc
 | | |
 |---|---|
 | **Release** | Production live since 2026-09-30; changes are announced in the [changelog](./changelog/) |
-| **Current version** | `1.1.0` · November 2026 |
+| **Current version** | `1.2.0` · December 2026 |
 | **Status** | Generally available; production (`api.messpunkt.io`, `auth.messpunkt.io`, `mcp.messpunkt.io`) and sandbox live; read-only |
 | **Source of truth** | Mirrored from an internal engineering repository |
 
@@ -65,7 +65,7 @@ If you operate a property-management or billing ERP and want to integrate:
 - **OAuth 2.1 + PKCE, DPoP optional** — no static API keys. Authorization Code flow with mandatory PKCE (S256); sender-constrained tokens per [RFC 9449](https://datatracker.ietf.org/doc/html/rfc9449) when the client sends a DPoP proof.
 - **Per-Property authorization scope** — each token carries an explicit Property whitelist; out-of-scope resources return `404 Not Found` (not `403`) so no information about other Properties leaks.
 - **Explicit meter-replacement semantics** — responses are nested per-MeasuringPoint with `DeviceSegment[]`; ERPs never have to diff serials to detect a swap.
-- **Monthly, never finer** — month-end readings plus the billable consumption per device segment, computed like the landlord portal. No daily or per-telegram series: that would be a behavioural profile of residents.
+- **Monthly by default** — month-end readings plus the billable consumption per device segment, computed like the landlord portal. No daily or per-telegram series: that would be a behavioural profile of residents. Values for single days and consumption to the day (`days`, `granularity=day`, added in 1.2.0) are only for ERP clients that messpunkt.io has enabled for them.
 - **Honest statuses** — `measured`, `calculated` (interpolated, `is_synthetic`), `substituted`, `missing`; K-factor and start values per segment, so a mid-year meter swap bills correctly. The calibration (Eichung) of each device is flagged on its segment (`calibration.state`, `valid_until`) and never withholds consumption.
 - **RFC 7807** problem-details for errors, ISO 8601 UTC for timestamps, cursor-based pagination, rate limiting with `Retry-After`.
 

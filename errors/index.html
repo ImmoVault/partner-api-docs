@@ -97,7 +97,7 @@
     </header>
 
     <div class="preview-ribbon">
-      <span class="badge">V1 · 1.1.0</span>
+      <span class="badge">V1 · 1.2.0</span>
       <span>Generally available since 9 November 2026 — production live since 30 September 2026; access per customer organisation on request:
         <a href="mailto:kontakt@messpunkt.io?subject=Partner%20API%20-%20Integration">kontakt@messpunkt.io</a>
       </span>
@@ -149,6 +149,12 @@ content-type: application/problem+json
             <td><code>insufficient-scope</code></td>
             <td class="retry"><span class="pill no">No</span></td>
             <td>Token is valid but lacks a scope required for this endpoint (e.g. calling a <code>read:readings</code> endpoint with only <code>read:units</code>). Re-authorize requesting the missing scope.</td>
+          </tr>
+          <tr id="day-values-not-enabled">
+            <td class="status"><code>403</code></td>
+            <td><code>day-values-not-enabled</code></td>
+            <td class="retry"><span class="pill no">No</span></td>
+            <td>The request sends <code>days</code> or <code>granularity=day</code>, and this ERP client is not enabled for day values (added in 1.2.0). Connecting again does not help. Omit the parameters for monthly values, or ask messpunkt.io to enable the client.</td>
           </tr>
           <tr id="resource-not-found">
             <td class="status"><code>404</code></td>
@@ -270,7 +276,7 @@ content-type: application/problem+json
     <footer class="site-footer">
       <div class="row">
         <div>
-          <strong>messpunkt.io Partner API</strong> · 1.1.0 · production live since 2026-09-30
+          <strong>messpunkt.io Partner API</strong> · 1.2.0 · production live since 2026-09-30
           <div class="muted">© 2026 messpunkt.io — <a href="mailto:kontakt@messpunkt.io">kontakt@messpunkt.io</a></div>
         </div>
         <div class="links">

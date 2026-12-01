@@ -96,7 +96,7 @@
     </header>
 
     <div class="preview-ribbon">
-      <span class="badge">V1 · 1.1.0</span>
+      <span class="badge">V1 · 1.2.0</span>
       <span>Generally available since 9 November 2026 — production live since 30 September 2026; access per customer organisation on request:
         <a href="mailto:kontakt@messpunkt.io?subject=Partner%20API%20-%20Integration">kontakt@messpunkt.io</a>
       </span>
@@ -105,6 +105,31 @@
     <main>
       <h1>Changelog</h1>
       <p class="lead">Release history of the messpunkt.io Partner API. We follow <a href="https://semver.org/" target="_blank" rel="noopener">Semantic Versioning</a> and use the category labels from <a href="https://keepachangelog.com/" target="_blank" rel="noopener">Keep a Changelog</a>.</p>
+
+      <section class="release">
+        <div class="release-header">
+          <span class="version">1.2.0</span>
+          <span class="date">2026-12-01</span>
+          <span class="status stable">Generally available</span>
+        </div>
+        <p>Additive, no breaking change. A request without the new parameters returns exactly what it returned in 1.1.0.</p>
+        <div class="change-group added">
+          <h3>Added</h3>
+          <ul>
+            <li><strong>Meter value of single days:</strong> the optional parameter <code>days</code> on <code>GET /measuring-points/{id}/readings</code> takes up to 12 completed days (comma-separated) instead of <code>from</code>/<code>to</code> (not together with <code>granularity</code>). Each device segment then holds one entry per requested day in <code>readings[]</code>; <code>period_consumption</code>, <code>baseline_value</code> and <code>baseline_date</code> are <code>null</code>. A day without a value has <code>status: missing</code>, <code>value: null</code> and a <code>missing_reason</code>.</li>
+            <li><strong>Consumption to the day:</strong> the optional parameter <code>granularity</code> (<code>month</code>, the default, or <code>day</code>) on <code>GET /usage-units/{id}/consumption</code> and <code>GET /measuring-points/{id}/readings</code>. With <code>day</code>, <code>from</code> and <code>to</code> are taken as days instead of being widened to whole months, and <code>to</code> is capped at yesterday.</li>
+            <li><strong>Kind of a meter value</strong>, only in these two modes: <code>reading_type</code> (<code>month_end</code>, <code>interim_automatic</code>, <code>interim_manual</code>, <code>interim_calculated</code>), <code>reading_time</code> (<code>HH:mm</code>, for a reading taken by hand) and <code>calculation</code> (<code>code</code> <code>B1</code> degree days or <code>B2</code> days, <code>method</code>, <code>share</code>). With <code>days</code> they are on each reading; with <code>granularity=day</code> on the start value (<code>baseline_reading_type</code>, <code>baseline_reading_time</code>, <code>baseline_calculation</code>) and the end value (<code>end_reading_type</code>, <code>end_reading_time</code>, <code>end_calculation</code>) of a segment.</li>
+            <li><strong>Enabling:</strong> <code>days</code> and <code>granularity=day</code> are only for ERP clients enabled by messpunkt.io, otherwise <code>403 day-values-not-enabled</code>. Only completed days.</li>
+          </ul>
+        </div>
+        <div class="change-group changed">
+          <h3>Changed</h3>
+          <ul>
+            <li><strong>Data resolution:</strong> the overview no longer says that no query parameter unlocks values finer than a month. It describes the two parameters that do, and that they need an ERP client enabled for them.</li>
+            <li><code>from</code> and <code>to</code> on <code>GET /measuring-points/{id}/readings</code> are required only when <code>days</code> is not sent.</li>
+          </ul>
+        </div>
+      </section>
 
       <section class="release">
         <div class="release-header">
@@ -513,7 +538,7 @@
     <footer class="site-footer">
       <div class="row">
         <div>
-          <strong>messpunkt.io Partner API</strong> · 1.1.0 · production live since 2026-09-30
+          <strong>messpunkt.io Partner API</strong> · 1.2.0 · production live since 2026-09-30
           <div class="muted">© 2026 messpunkt.io — <a href="mailto:kontakt@messpunkt.io">kontakt@messpunkt.io</a></div>
         </div>
         <div class="links">

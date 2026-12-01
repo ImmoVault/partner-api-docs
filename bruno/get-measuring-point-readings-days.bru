@@ -1,0 +1,52 @@
+meta {
+  name: Get Measuring Point Readings — Single Days
+  type: http
+  seq: 15
+}
+
+get {
+  url: https://api.sandbox.messpunkt.io/v1/measuring-points/:id/readings?days=2025-03-14,2025-09-15
+  body: none
+  auth: inherit
+}
+
+params:query {
+  days: 2025-03-14,2025-09-15
+}
+
+params:path {
+  id: 7c8eb987-8018-40e0-8480-ea1527eeee80
+}
+
+settings {
+  encodeUrl: true
+}
+
+docs {
+  # GET /v1/measuring-points/{id}/readings?days=…
+
+  Day values (added in 1.2.0): the meter value of single days. `days`
+  takes up to 12 completed days, comma-separated, and excludes `from`,
+  `to` and `granularity`.
+
+  Each device segment holds one entry per requested day inside its
+  installation window. Every entry says how the value was obtained
+  (`reading_type`, `reading_time`, `calculation`); a day without a value
+  has `status: missing`, `value: null` and a `missing_reason`.
+  `period_consumption` is `null` in this mode.
+
+  ## Enabling
+
+  In the sandbox every client is enabled. In production `days` works only
+  for ERP clients that messpunkt.io has enabled; any other client gets
+  `403` with the problem type `day-values-not-enabled`.
+
+  ## Default `id`
+
+  `7c8eb987-8018-40e0-8480-ea1527eeee80` = **WE 01 / water_warm**
+  (Musterstraße 2-4), the same measuring point as
+  `get-measuring-point-readings`. The device was replaced on 2025-06-12,
+  so the two default days fall into different device segments.
+
+  See *Day values* in the OpenAPI spec for the full contract.
+}
