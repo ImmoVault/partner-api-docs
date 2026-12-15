@@ -1,8 +1,8 @@
 {
-  "source": "azure-functions PartnerMcp.Tests/Snapshots/tools-list.json (main)",
-  "commit": "e73839d",
-  "snapshot_last_changed_in": "e73839d",
-  "sha256": "79ca0b969237ff9b54673aa31063775133723f2f0d6484a512b0dfbd6cf06350",
+  "source": "azure-functions PartnerMcp.Tests/Snapshots/tools-list.json (feat/f219-partner-einbaustand)",
+  "commit": "da69e5f",
+  "snapshot_last_changed_in": "da69e5f",
+  "sha256": "1810051ae51404be8716609f8a99eb9df317cef6bef065f65f969715e7e6f523",
   "scopes_from": "[RequiresScope(McpScopes.*)] in azure-functions PartnerMcp/Tools/*.cs and PartnerMcp/Security/McpScopes.cs at fb5c773",
   "scopes": {
     "get_connection_info": "read:units",
