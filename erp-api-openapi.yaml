@@ -78,10 +78,11 @@ info:
       from the start value at installation (0 for a new device of
       messpunkt.io) since December 2026; the API counted from the first
       reading and thus delivered less consumption than the portal. 1.3.0
-      restores the promise. We announced it in writing to every partner
-      with production access before release, and we treat it as the one
-      exception, not as a precedent: a semantic change that is not needed
-      to keep a documented promise is a `/v2`.
+      restores the promise. It is announced in the
+      [changelog](./changelog/); for the regular queries of the partners
+      live at release no value changed. We treat it as the one exception,
+      not as a precedent: a semantic change that is not needed to keep a
+      documented promise is a `/v2`.
     - **Release candidate phase (closed).** rc.2 promised that core types
       would no longer be reshaped. **rc.3 breaks that promise once, on
       purpose**: the published contract described data messpunkt.io does not
