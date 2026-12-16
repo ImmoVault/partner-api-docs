@@ -136,7 +136,7 @@
     </header>
 
     <div class="preview-ribbon">
-      <span class="badge">V1 · 1.2.0</span>
+      <span class="badge">V1 · 1.3.0</span>
       <span>Generally available since 9 November 2026 — production live since 30 September 2026; access per customer organisation on request: <a href="mailto:kontakt@messpunkt.io?subject=Partner%20API%20-%20Integration">kontakt@messpunkt.io</a>
       </span>
     </div>
@@ -320,16 +320,16 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 
       <h2 id="billing">What your billing must not miss</h2>
       <h3 id="baseline-origin">Start values: <code>baseline_origin</code></h3>
-      <p>Each device segment says in <code>baseline_origin</code> where its <code>baseline_value</code>, the value its consumption is measured from, comes from: <code>recorded</code>, <code>assumed_zero</code>, <code>first_reading</code>, <code>portal_rule</code>, <code>month_end_before_range</code>, <code>first_known_in_range</code> or <code>none</code>. The field is optional; tolerate values not listed here.</p>
+      <p>Each device segment says in <code>baseline_origin</code> where its <code>baseline_value</code>, the value its consumption is measured from, comes from: <code>recorded</code>, <code>assumed_zero</code>, <code>reading</code>, <code>first_reading</code>, <code>portal_rule</code>, <code>month_end_before_range</code>, <code>first_known_in_range</code> or <code>none</code>. The field is optional; tolerate values not listed here.</p>
       <div class="note">
-        <strong><code>assumed_zero</code></strong>: a heat cost allocator was installed inside the range (a replacement or a newly fitted device) and its start value was not recorded. The API assumes a start value of <strong>0</strong>, so the consumption of that segment rests on this assumption. A recorded start value always takes precedence.<br><br>
+        <strong><code>assumed_zero</code></strong>: a heat cost allocator, or (since 1.3.0) a device of messpunkt.io, was installed inside the range (a replacement or a newly fitted device) and its start value was not recorded. The API assumes a start value of <strong>0</strong>, so the consumption of that segment rests on this assumption. A recorded start value always takes precedence.<br><br>
         <strong>What to do:</strong> check the device's real start value before you bill, and show the segment to the landlord instead of billing it silently. For a new device, 0 is usually correct. For a second-hand device it is not, and the consumption would be too high.
       </div>
-      <p><code>first_reading</code> is the counterpart for other replacement devices without a recorded start value: the baseline is the first reading after installation, and consumption between installation and that reading is not included. Example response: <code>hca_replacement_assumed_zero</code> under <code>/v1/measuring-points/{id}/readings</code> in the Reference; definitions: <em>Per segment</em> under <a href="../reference/#section/Meter-readings-and-consumption">Meter readings and consumption</a>.</p>
+      <p><code>reading</code> (since 1.3.0): no start value was recorded, and the start is the last real value on or before the installation day — <code>baseline_date</code> is the day it was read, possibly before <code>installed_at</code>. <code>first_reading</code> is left for devices taken over from someone else: the baseline is the first reading after installation, and consumption between installation and that reading is not included. The full order is <em>Start value at installation</em> in the Reference. Example response: <code>hca_replacement_assumed_zero</code> under <code>/v1/measuring-points/{id}/readings</code> in the Reference; definitions: <em>Per segment</em> under <a href="../reference/#section/Meter-readings-and-consumption">Meter readings and consumption</a>.</p>
       <h3 id="installed-in-range">A device installed inside the range is not a gap</h3>
       <p>If <code>installed_at</code> lies inside the queried range, the segment starts at installation. Before that, the device did not exist: the consumption up to the meter change belongs to the previous meter, which may not be a messpunkt.io device. Do <strong>not</strong> report this as missing consumption.</p>
       <ul class="plain">
-        <li><code>recorded</code> or <code>assumed_zero</code> with <code>baseline_date</code> = <code>installed_at</code>: the start value is the value at installation. Nothing is missing.</li>
+        <li><code>recorded</code> or <code>assumed_zero</code> with <code>baseline_date</code> = <code>installed_at</code>, or <code>reading</code>: the start value is the value at installation. Nothing is missing.</li>
         <li><code>first_reading</code>: the start value is the first reading after installation. Consumption between installation and <code>baseline_date</code> is not included. If <code>baseline_value</code> is <code>0</code>, the device had not counted anything by then, so nothing is missing either.</li>
         <li>A real gap is a segment whose <code>baseline_date</code> lies after both <code>from</code> and <code>installed_at</code> with a start value above 0, or <code>first_known_in_range</code> / <code>none</code>. Show these to the landlord.</li>
       </ul>
@@ -395,13 +395,13 @@ curl -s -H "Authorization: Bearer $TOKEN" \
       <p>The limit on <code>/v1/*</code> is per connection, not per <code>client_id</code> or address, because one ERP system serves many landlords from one address, and addresses behind proxies are unreliable. Above a limit you get <code>429</code> with <code>Retry-After</code>, as <code>application/problem+json</code> with <code>type</code> <code>…/errors/#too-many-requests</code>. Production and sandbox use the same numbers. They are counted in memory per server instance, so the effective limit can be higher than the number above, never lower.</p>
 
       <h2 id="versioning">Version and stability</h2>
-      <p>The API is generally available since 9 November 2026 (1.0.0); the current version is <strong>1.2.0</strong>, the <code>version</code> of the <a href="../erp-api-openapi.yaml">OpenAPI document</a>. The stability promise applies: no breaking changes within <code>/v1</code>, and deprecations announced with a <code>Sunset</code> header and at least 6 months of overlap. Changes are additive: new fields, new enum values, new optional parameters, new endpoints. Ignore fields you do not know and tolerate unknown enum values. Details: <a href="../reference/#section/API-stability-and-versioning">API stability &amp; versioning</a> in the Reference; history in the <a href="../changelog/">changelog</a>.</p>
+      <p>The API is generally available since 9 November 2026 (1.0.0); the current version is <strong>1.3.0</strong>, the <code>version</code> of the <a href="../erp-api-openapi.yaml">OpenAPI document</a>. The stability promise applies: no breaking changes within <code>/v1</code>, and deprecations announced with a <code>Sunset</code> header and at least 6 months of overlap. Changes are additive: new fields, new enum values, new optional parameters, new endpoints. Ignore fields you do not know and tolerate unknown enum values. One declared exception: 1.3.0 corrects the start value of a device installed inside the range so that the API again delivers the number the landlord portal uses (see the changelog). Details: <a href="../reference/#section/API-stability-and-versioning">API stability &amp; versioning</a> in the Reference; history in the <a href="../changelog/">changelog</a>.</p>
 
       <h2 id="sandbox">Sandbox notes</h2>
       <ul class="plain">
         <li>The data is synthetic and static up to 2027-12-31. A range reaching past December 2027 is shortened, and one starting after it returns no values.</li>
         <li>The status <code>substituted</code> does not occur in the sandbox. It is documented in the Reference but cannot be tried out.</li>
-        <li>The sandbox serves the same contract as production (1.2.0), including <code>resource</code>, <code>/oauth/revoke</code> and <code>calibration</code> on every segment.</li>
+        <li>The sandbox serves the same contract as production (1.3.0), including <code>resource</code>, <code>/oauth/revoke</code> and <code>calibration</code> on every segment.</li>
       </ul>
         </article>
 
@@ -415,7 +415,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
             <a class="side-card" href="#billing"><div class="title">Billing checklist</div><div class="desc">baseline_origin, status, shares</div></a>
             <a class="side-card" href="#refresh"><div class="title">Refresh and replay</div><div class="desc">Rotation, 90-day inactivity</div></a>
             <a class="side-card" href="#errors"><div class="title">Errors</div><div class="desc">Problem+JSON and OAuth errors</div></a>
-            <a class="side-card" href="#versioning"><div class="title">Version</div><div class="desc">1.2.0, no breaking changes in /v1</div></a>
+            <a class="side-card" href="#versioning"><div class="title">Version</div><div class="desc">1.3.0, no breaking changes in /v1</div></a>
             <a class="side-card" href="../dpop/"><div class="title">DPoP guide</div><div class="desc">Optional, fully verified</div></a>
             <a class="side-card" href="../reference/"><div class="title">Full reference</div><div class="desc">Every endpoint and schema</div></a>
           </div>
@@ -426,7 +426,7 @@ curl -s -H "Authorization: Bearer $TOKEN" \
     <footer class="site-footer">
       <div class="row">
         <div>
-          <strong>messpunkt.io Partner API</strong> · 1.2.0 · production live since 2026-09-30
+          <strong>messpunkt.io Partner API</strong> · 1.3.0 · production live since 2026-09-30
           <div class="muted">© 2026 messpunkt.io — <a href="mailto:kontakt@messpunkt.io">kontakt@messpunkt.io</a></div>
         </div>
         <div class="links">

@@ -96,7 +96,7 @@
     </header>
 
     <div class="preview-ribbon">
-      <span class="badge">V1 · 1.2.0</span>
+      <span class="badge">V1 · 1.3.0</span>
       <span>Generally available since 9 November 2026 — production live since 30 September 2026; access per customer organisation on request:
         <a href="mailto:kontakt@messpunkt.io?subject=Partner%20API%20-%20Integration">kontakt@messpunkt.io</a>
       </span>
@@ -105,6 +105,31 @@
     <main>
       <h1>Changelog</h1>
       <p class="lead">Release history of the messpunkt.io Partner API. We follow <a href="https://semver.org/" target="_blank" rel="noopener">Semantic Versioning</a> and use the category labels from <a href="https://keepachangelog.com/" target="_blank" rel="noopener">Keep a Changelog</a>.</p>
+
+      <section class="release">
+        <div class="release-header">
+          <span class="version">1.3.0</span>
+          <span class="date">2026-12-16</span>
+          <span class="status stable">Generally available</span>
+        </div>
+        <p><strong>Declared correction.</strong> Numbers can change for a request without new parameters: the consumption of a device installed inside the range now runs from the same start value the landlord portal uses. We compared old and new version on the data of the partners live at release: their regular queries return the same values; a query over the whole year 2026 differs for single newly installed meters. Why this is not a <code>/v2</code>: <code>period_consumption</code> promises the number the landlord portal uses, and since December 2026 the API no longer kept that promise for these devices (see <a href="../reference/#section/API-stability-and-versioning">API stability</a>).</p>
+        <div class="change-group changed">
+          <h3>Changed</h3>
+          <ul>
+            <li><strong>Start value at installation</strong> (device installed inside the range, every mode): a reading by hand or a recorded start value on the installation day, else 0 for a heat cost allocator, else the last real value on or before the installation day, else 0 for a device of messpunkt.io, else the first reading after installation. Before, a device other than a heat cost allocator without a recorded start value started at its first reading after installation. <strong>Effect:</strong> for a new device of messpunkt.io installed without a recorded start value, the consumption between installation and its first reading is now included; <code>period_consumption</code> can be higher than before. Devices taken over from someone else keep <code>first_reading</code>.</li>
+            <li><code>baseline_origin: assumed_zero</code> now also applies to devices of messpunkt.io, not only to heat cost allocators.</li>
+            <li>A start value recorded for a day after the installation day no longer counts as the start value at installation.</li>
+            <li><strong>Day modes, heat cost allocators:</strong> a value is no longer calculated across the end of a year (the yearly reset), even when no drop is visible; the day is <code>missing</code> with <code>missing_reason: reset_between</code>.</li>
+          </ul>
+        </div>
+        <div class="change-group added">
+          <h3>Added</h3>
+          <ul>
+            <li><code>baseline_origin: reading</code>: the last real value on or before the installation day; <code>baseline_date</code> is the day it was read.</li>
+            <li><code>reading_type: assumed</code> (status <code>calculated</code>), only in the day modes and only on the installation day: the start value 0 that is assumed, not read.</li>
+          </ul>
+        </div>
+      </section>
 
       <section class="release">
         <div class="release-header">
@@ -538,7 +563,7 @@
     <footer class="site-footer">
       <div class="row">
         <div>
-          <strong>messpunkt.io Partner API</strong> · 1.2.0 · production live since 2026-09-30
+          <strong>messpunkt.io Partner API</strong> · 1.3.0 · production live since 2026-09-30
           <div class="muted">© 2026 messpunkt.io — <a href="mailto:kontakt@messpunkt.io">kontakt@messpunkt.io</a></div>
         </div>
         <div class="links">

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: messpunkt.io Partner API
-  version: "1.2.0"
+  version: "1.3.0"
   summary: |
     Partner-facing read API for monthly consumption and meter data.
   description: |
@@ -13,12 +13,23 @@ info:
     use the MCP server instead — see *For AI agents* below. Both share the same
     consent, the same authorization server and the same data rules.
 
-    **Status:** `1.2.0` · V1 generally available since 2026-11-09 · production
+    **Status:** `1.3.0` · V1 generally available since 2026-11-09 · production
     (`api.messpunkt.io`, `auth.messpunkt.io`) live since 2026-09-30 against
     the landlords' real data; ERP clients are registered on request. The API
     is read-only. Planned write functions are described on the
     [roadmap](./roadmap/), not in this document.
 
+    **Coming from 1.2.0?** 1.3.0 is a **declared correction**: the start
+    value of a device installed inside the range now follows the same rule
+    as the landlord portal (*Start value at installation* below). For a
+    device of messpunkt.io installed without a recorded start value the
+    consumption now runs from 0 at installation instead of from its first
+    reading, so `period_consumption` can be **higher** than before. Two
+    values are new: `baseline_origin: reading` and, in the day modes,
+    `reading_type: assumed`. In the day modes a heat cost allocator's value
+    is no longer calculated across the end of a year. Read the
+    [changelog](./changelog/) (2026-12) for why this is a correction and
+    not a `/v2`.
     **Coming from 1.1.0?** 1.2.0 is additive and only for ERP
     clients enabled for it: `days` on `/measuring-points/{id}/readings`
     returns the meter value of single days, `granularity=day` on that
@@ -61,6 +72,17 @@ info:
       **patch** releases.
     - **GA 1.0.0 (2026-11-09).** The rules above apply from this version
       on. The release candidates before it were allowed to break, and did:
+    - **1.3.0: one declared correction within `/v1`.** `period_consumption`
+      promises the number the landlord portal uses. For a device installed
+      inside the range without a recorded start value, the portal counts
+      from the start value at installation (0 for a new device of
+      messpunkt.io) since December 2026; the API counted from the first
+      reading and thus delivered less consumption than the portal. 1.3.0
+      restores the promise. It is announced in the
+      [changelog](./changelog/); for the regular queries of the partners
+      live at release no value changed. We treat it as the one exception,
+      not as a precedent: a semantic change that is not needed to keep a
+      documented promise is a `/v2`.
     - **Release candidate phase (closed).** rc.2 promised that core types
       would no longer be reshaped. **rc.3 breaks that promise once, on
       purpose**: the published contract described data messpunkt.io does not
@@ -199,11 +221,15 @@ info:
     | `month_end` | The value the device itself stored for the end of a month (*Stichtagswert*); it holds for the end of that day (23:59:59). Only this value: a radio value received on the last day of a month is `interim_automatic`. | `measured` |
     | `interim_automatic` | A radio value received on that day. No time of day is given; it is not known. | `measured` |
     | `interim_manual` | Read by hand, for example in a handover protocol. | `measured` |
-    | `interim_calculated` | No value on that day; calculated between the last value before and the first value after, each at most 93 days away — heating (heat meters, heat cost allocators) by degree days, water and everything else by days (§ 9b (2) HeizkostenV). Never across a reset, that is, a value lower than the one before (such as the yearly reset of a heat cost allocator). | `calculated` |
+    | `assumed` | *(Added in 1.3.0.)* The start value on the installation day was neither read nor recorded and is **assumed to be 0**: for a heat cost allocator, and for a device of messpunkt.io (not one taken over from someone else). Only on the installation day. | `calculated` |
+    | `interim_calculated` | No value on that day; calculated between the last value before and the first value after, each at most 93 days away — heating (heat meters, heat cost allocators) by degree days, water and everything else by days (§ 9b (2) HeizkostenV). Never across a reset, that is, a value lower than the one before. For a heat cost allocator also never across the end of a year (its yearly reset), even if no drop is visible *(1.3.0)*. | `calculated` |
     | `null` | No value. | `missing`; with `days`, the entry carries a `missing_reason` |
 
     - `reading_time` — `"HH:mm"` (local time) or `null`. Set only for
       `interim_manual`, and only if the time of day was recorded.
+    - An `assumed` value has `reading_time: null` and `calculation: null`;
+      on an entry of `readings[]` it has `is_synthetic: true` and
+      `substitution_method: null`.
     - `calculation` — `{ code, method, share }` or `null`. Set only for
       `interim_calculated`: `code` is `B1` (`method: degree_days`) or `B2`
       (`method: usage_days`), `share` (0 to 1) is the share of the
@@ -231,8 +257,36 @@ info:
     4. The start value recorded when the device was installed, or the end
        value recorded when it was removed, on that day — `interim_manual`
        without a time.
-    5. A value calculated as described above — `interim_calculated`.
-    6. Otherwise the value is missing, with a reason.
+    5. On the installation day only, if nothing above exists and no real
+       value on or before that day is known: 0 for a heat cost allocator or
+       a device of messpunkt.io — `assumed` *(1.3.0)*.
+    6. A value calculated as described above — `interim_calculated`.
+    7. Otherwise the value is missing, with a reason.
+
+    ## Start value at installation
+
+    *(1.3.0; the same rule as the landlord portal, its billing basis and its
+    export.)* When a device was installed inside the range, its start value
+    is the first that exists:
+
+    1. A reading taken by hand on the installation day, else the start value
+       recorded for that day — `baseline_origin: recorded`.
+    2. For a heat cost allocator: 0 — `assumed_zero`. It starts at 0; a
+       count before installation comes from stock or a factory test.
+    3. The last real value (radio, month-end or by hand) **on or before**
+       the installation day — `reading`. It may have been read before that
+       day, for example while the device was in stock; `baseline_date` is
+       the day it was read.
+    4. For a device of messpunkt.io: 0 — `assumed_zero`. A new meter starts
+       at 0.
+    5. Otherwise (a device taken over from someone else, or of unknown
+       origin): nothing is assumed. The start is the first reading after
+       installation — `first_reading`; consumption before it is not
+       included.
+
+    Values calculated by messpunkt.io never count as a start value. A start
+    value recorded for a later day than the installation day does not count
+    as the start value at installation.
 
     ## Enabling and data protection
 
@@ -306,7 +360,7 @@ info:
       the examples of `GET /measuring-points/{id}/readings`, but not try it
       out against the sandbox.
 
-    **The sandbox serves the same contract as production (1.2.0)**,
+    **The sandbox serves the same contract as production (1.3.0)**,
     including `resource` (RFC 8707), `/oauth/revoke` and `calibration` on
     every segment.
 
@@ -742,13 +796,13 @@ info:
       `granularity=day` it is the value at the end of the day before `from`
       instead of the month-end value before `from`.
     - `baseline_origin` — where `baseline_value` comes from (`recorded`,
-      `assumed_zero`, `first_reading`, `portal_rule`,
+      `assumed_zero`, `reading`, `first_reading`, `portal_rule`,
       `month_end_before_range`, `first_known_in_range`, `none`; see
-      `BaselineOrigin`). `assumed_zero` means the segment is a heat cost
-      allocator installed inside the range (a replacement or a newly fitted
-      one) whose start value was **not recorded**; it is assumed to be 0 at
+      `BaselineOrigin` and *Start value at installation*). `assumed_zero`
+      means the start value was **not recorded** and is assumed to be 0 at
       `installed_at` — the consumption of that segment rests on this
-      assumption. Other device types in that situation get `first_reading`.
+      assumption. Since 1.3.0 this applies to heat cost allocators and to
+      devices of messpunkt.io; before, only to heat cost allocators.
       *(Added in rc.3 addendum; optional.)*
     - `installed_at` / `deinstalled_at` — set only when the date is
       documented. An unknown installation date is `null`, never a
@@ -3182,14 +3236,18 @@ components:
           of day is given; it is not known
         - `interim_manual` — read by hand, for example in a handover
           protocol
+        - `assumed` — *(added in 1.3.0)* only on the installation day: no
+          value was read or recorded, and the start value is assumed to be 0
+          (heat cost allocator, or a device of messpunkt.io); see *Start
+          value at installation*
         - `interim_calculated` — no value on that day; calculated between
           the last value before and the first value after, see `calculation`
 
         `status` goes with it: `measured` for `month_end`,
         `interim_automatic` and `interim_manual`, `calculated` for
-        `interim_calculated`, `missing` for `null` (with `days`, the
-        reading then carries a `missing_reason`).
-      enum: [month_end, interim_automatic, interim_manual, interim_calculated, null]
+        `assumed` and `interim_calculated`, `missing` for `null` (with
+        `days`, the reading then carries a `missing_reason`).
+      enum: [month_end, interim_automatic, interim_manual, assumed, interim_calculated, null]
       example: interim_automatic
 
     ReadingTime:
@@ -3215,7 +3273,8 @@ components:
           between
         - `reset_between` — a yearly reset of a heat cost allocator lies
           between the neighbouring values; a value is never calculated
-          across it
+          across it. Since 1.3.0 the end of a year counts as such a reset
+          even when no drop is visible
       enum: [null, before_installation, after_removal, not_covered, no_reading_before, no_reading_after, reset_between]
 
     ReadingCalculation:
@@ -3299,17 +3358,26 @@ components:
           installation (device installed inside the range, replacement or
           newly fitted) or a recorded start value at the beginning of the
           range
-        - `assumed_zero` — a heat cost allocator installed inside the range
+        - `assumed_zero` — a heat cost allocator, or *(since 1.3.0)* a device
+          of messpunkt.io, installed inside the range
           (`installed_at` on or after `from`; a replacement or a newly fitted
           one) without a recorded start value: the start value is assumed to
           be 0 at `installed_at` (`baseline_date` = `installed_at`). It is
           **not recorded** — the consumption of that segment rests on this
-          assumption. A recorded start value always takes precedence. Only
-          heat cost allocators get this origin.
-        - `first_reading` — any other device type installed inside the range
-          (replacement or newly fitted) without a recorded start value: the
-          first reading on or after installation. Consumption between
-          installation and that reading is not included.
+          assumption. A recorded start value always takes precedence; for a
+          device of messpunkt.io other than a heat cost allocator, so does a
+          real value on or before the installation day (`reading`).
+        - `reading` — *(added in 1.3.0)* no start value recorded; the last real
+          value (radio, month-end or by hand) on or before the installation
+          day. `baseline_date` is the day it was read, which may lie before
+          `installed_at` (for example while the device was in stock).
+        - `first_reading` — a device installed inside the range (replacement
+          or newly fitted) without a recorded start value, without a real
+          value on or before installation, and not a device of messpunkt.io
+          (taken over from someone else, or of unknown origin): the first
+          reading on or after installation. Consumption between installation
+          and that reading is not included. Before 1.3.0 every device type
+          other than a heat cost allocator got this origin.
         - `portal_rule` — device installed before the period; start value
           determined the way the landlord portal determines it for its
           billing period
@@ -3322,7 +3390,7 @@ components:
           before it is not included
         - `none` — no start value known; `baseline_value` and
           `baseline_date` are `null`
-      enum: [recorded, assumed_zero, first_reading, portal_rule, month_end_before_range, first_known_in_range, none]
+      enum: [recorded, assumed_zero, reading, first_reading, portal_rule, month_end_before_range, first_known_in_range, none]
       example: "month_end_before_range"
 
     PeriodConsumption:
