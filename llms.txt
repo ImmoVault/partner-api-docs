@@ -2,7 +2,7 @@
 
 > REST / OAuth 2.1 API that lets property-management ERPs read monthly consumption and meter-reading data from messpunkt.io on behalf of a landlord, plus an MCP server that lets landlords ask their own AI assistant about the same data. messpunkt.io is a metering platform for German real estate (sub-metering: heat, heat cost allocators, cold, warm and outdoor water).
 
-**Status:** V1 generally available since 2026-11-09, current `1.3.0` (no breaking changes within `/v1`; 1.3.0 is one declared correction of the start value at installation) · production (`https://api.messpunkt.io/v1`, `https://auth.messpunkt.io`) live since 2026-09-30 against real data · ERP clients registered on request · read-only
+**Status:** V1 generally available since 2026-11-09, current `1.3.1` (no breaking changes within `/v1`; 1.3.0 is one declared correction of the start value at installation) · production (`https://api.messpunkt.io/v1`, `https://auth.messpunkt.io`) live since 2026-09-30 against real data · ERP clients registered on request · read-only
 **Hosted at:** https://developer.messpunkt.io
 
 This file follows the [llms.txt standard](https://llmstxt.org) — a Markdown index for LLMs and AI agents.
@@ -53,6 +53,7 @@ Under a single OAuth token scoped per Tenant **and** per Property (selection cho
 - `obis`, `resolution` and `external_ref` are always `null` today. Identify quantities by `metric` + `unit`.
 - `installed_at` is `null` when the installation date is not documented — never a placeholder date.
 - Difference meters: `is_difference_meter: true`, `active_device: null`, no readings. Pre-metering points (Vorerfassung) are not exposed.
+- Heat cost allocators reset once a year. `period_consumption` is corrected for it, since 1.3.1 also when the reset lies in a long gap without readings and no drop is visible; `value` is then larger than `end_value − baseline_value`.
 - A missing value at the end of the range is never filled from an earlier month: `period_consumption.status` is then `missing` (unless `substituted`). A device removed inside the range ends with the value on the removal day.
 - Invalid parameters (`limit`, `page_cursor`, `property_id`, dates, unknown `metric`, a range after the last completed month) return `400` with a `detail`; `500`/`503` carry no detail — retry with backoff.
 - Sandbox data is static up to 2027-12-31 and contains no `substituted` values.
